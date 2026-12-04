@@ -41,6 +41,18 @@ Feature: mod-ui accessibility — skip link, landmarks, focusable-disabled contr
     Then the "moderation-console-view" view has an accessible name
     And each moderation form is labelled by its heading
 
+  Scenario: the disabled role-grant control is keyboard-focusable and announces its reason
+    Given "mod-domain-a" has a seeded session
+    When "mod-domain-a" navigates to "/mod/console"
+    And "mod-domain-a" focuses the disabled "mc-role-grant-disabled" control
+    Then the "mc-role-grant-disabled" control is focused and announces its reason
+
+  Scenario: the disabled external-client control is keyboard-focusable and announces its reason
+    Given "mod-domain-a" has a seeded session
+    When "mod-domain-a" navigates to "/mod/console"
+    And "mod-domain-a" focuses the disabled "mc-external-client-disabled" control
+    Then the "mc-external-client-disabled" control is focused and announces its reason
+
   Scenario: every console error region is an assertive alert
     Given "mod-domain-a" has a seeded session
     When "mod-domain-a" navigates to "/mod/console"
