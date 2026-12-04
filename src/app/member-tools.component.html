@@ -1,0 +1,65 @@
+<section class="mc-member-tools" aria-labelledby="mt-heading" data-testid="member-tools">
+  <h3 id="mt-heading">Add a member</h3>
+  <p class="intro">
+    Creates an account with a first password. The person must choose their own password the first time they sign in.
+    Leave the password empty to have one generated and shown to you once.
+  </p>
+
+  <form (ngSubmit)="create()" novalidate aria-labelledby="mt-heading">
+    <label for="mt-username">Username (3–31 characters: a–z, 0–9, “-”)</label>
+    <input id="mt-username" data-testid="mt-username" name="username" [(ngModel)]="username" autocomplete="off"
+           [attr.aria-invalid]="createError() ? 'true' : null" [attr.aria-describedby]="createError() ? 'mt-create-error' : null" />
+
+    <label for="mt-email">Email (optional)</label>
+    <input id="mt-email" data-testid="mt-email" name="email" type="email" [(ngModel)]="email" autocomplete="off" />
+
+    <label for="mt-password">First password (12–128 characters; empty = generate one)</label>
+    <input id="mt-password" data-testid="mt-password" name="password" type="password" [(ngModel)]="password"
+           autocomplete="new-password" />
+
+    <fieldset *ngIf="allowed().length">
+      <legend>Roles you may give (everyone also gets the member role)</legend>
+      <label *ngFor="let r of allowed()" class="mt-role">
+        <input type="checkbox" [name]="'role-' + r" [(ngModel)]="chosen[r]" [attr.data-testid]="'mt-role-' + r" />
+        {{ r }}
+      </label>
+    </fieldset>
+
+    <button type="submit" data-testid="mt-create" [disabled]="busy() || !username.trim()">Add member</button>
+    <span *ngIf="createError()" id="mt-create-error" class="field-error" role="alert" data-testid="mt-create-error">{{ createError() }}</span>
+  </form>
+
+  <p *ngIf="created() as c" role="status" aria-live="polite" data-testid="mt-created">
+    Created <strong>{{ c.username }}</strong> with {{ c.roles.join(', ') }}.
+    <ng-container *ngIf="c.password">
+      Their first password is <code data-testid="mt-generated">{{ c.password }}</code> — it is shown once; pass it on securely.
+    </ng-container>
+    They must change it at first sign-in.
+  </p>
+
+  <hug-mod-step-up *ngIf="pending()?.which === 'create'" (satisfied)="stepUpSatisfied()" (dismissed)="stepUpDismissed()"></hug-mod-step-up>
+
+  <h3 id="mt-role-heading">Give or take a role</h3>
+  <p class="intro" *ngIf="!allowed().length">You may not change roles from here.</p>
+  <form *ngIf="allowed().length" (ngSubmit)="change(true)" novalidate aria-labelledby="mt-role-heading">
+    <label for="mt-role-user">Member username</label>
+    <input id="mt-role-user" data-testid="mt-role-user" name="roleUser" [(ngModel)]="roleUser" autocomplete="off" />
+
+    <label for="mt-role-select">Role</label>
+    <select id="mt-role-select" data-testid="mt-role-select" name="role" [(ngModel)]="role">
+      <option *ngFor="let r of allowed()" [value]="r">{{ r }}</option>
+    </select>
+
+    <button type="submit" data-testid="mt-grant" [disabled]="busy() || !roleUser.trim()">Give role</button>
+    <button type="button" data-testid="mt-revoke" [disabled]="busy() || !roleUser.trim()" (click)="change(false)">Take role</button>
+    <span *ngIf="roleError()" class="field-error" role="alert" data-testid="mt-role-error">{{ roleError() }}</span>
+    <span *ngIf="roleDone()" role="status" aria-live="polite" data-testid="mt-role-done">{{ roleDone() }}</span>
+  </form>
+
+  <hug-mod-step-up *ngIf="pending()?.which === 'role'" (satisfied)="stepUpSatisfied()" (dismissed)="stepUpDismissed()"></hug-mod-step-up>
+
+  <p class="field-help" data-testid="mt-boundary">
+    Moderator, administrator and superadmin roles, and external-client (Matrix/Mastodon app) access, stay with
+    administrators: external-client access lives in the admin console under Delegation → External clients.
+  </p>
+</section>

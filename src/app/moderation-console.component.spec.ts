@@ -1120,12 +1120,11 @@ describe('ModerationConsoleComponent', () => {
       expect(help.textContent).toContain('administrator');
     });
 
-    it('renders general role grant/revoke disabled with helptext (no endpoint)', () => {
-      expectDisabledWithHelp('mc-role-grant-disabled', 'mc-role-grant-help');
-    });
-
-    it('renders external-client grant disabled with helptext (no endpoint)', () => {
-      expectDisabledWithHelp('mc-external-client-disabled', 'mc-external-client-help');
+    it('shows the member tools (add a member, give/take a role) instead of disabled admin-only buttons', () => {
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('hug-member-tools')).not.toBeNull();
+      expect(el.querySelector('[data-testid="mc-role-grant-disabled"]')).toBeNull();
     });
 
     it('an admin sees real, ENABLED approve/deny controls instead of the disabled decide button', async () => {

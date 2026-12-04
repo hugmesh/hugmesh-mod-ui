@@ -67,26 +67,6 @@ Feature: Moderation console surfaces — mod-over-user ALLOW, admin-only DENY
     When "superadmin" recommends "instance-block" of a unique target
     Then "superadmin" sees the recommend success note
 
-  # ── The boundary a mod can never cross: admin-only controls, disabled+help ──
-  Scenario: the role grant/revoke control is disabled with a why-helptext (no mod endpoint)
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    Then "mod-domain-a" sees the "mc-role-grant-disabled" control disabled with help text "mc-role-grant-help"
-
-  Scenario: the external-client grant control is disabled with a why-helptext (admin action)
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    Then "mod-domain-a" sees the "mc-external-client-disabled" control disabled with help text "mc-external-client-help"
-
-  # ── Even an ADMIN cannot GRANT roles here: role-grant has no endpoint for anyone ──
-  # (An admin DOES get a real approve/deny decide control in this remote — that is
-  # covered end-to-end in cross-user/admin-decide.feature. What NO role can reach
-  # is the role-grant / external-client boundary, asserted disabled+helptext here.)
-  Scenario: an admin still cannot grant roles in the mod remote (role-grant has no endpoint)
-    Given "admin-domain-a" has a seeded session
-    When "admin-domain-a" navigates to "/mod/console"
-    Then "admin-domain-a" sees the "mc-role-grant-disabled" control disabled with help text "mc-role-grant-help"
-
   # ── Required-field validation surfaces in a role=alert region ──────────────
   Scenario: banning with an empty target is rejected with an accessible validation alert
     Given "mod-domain-a" has a seeded session
