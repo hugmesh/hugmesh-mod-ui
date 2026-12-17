@@ -16,7 +16,6 @@ import {
 } from './mod-bff.service';
 import { ModWriteError, ModWriteResult, describeWriteFailure } from './mod-write-error';
 import { ModStepUpComponent } from './mfa/mod-step-up.component';
-import { MemberToolsComponent } from './member-tools.component';
 import { isStepUpRequiredError } from './mfa/step-up-error';
 import { AdminBffService } from './admin-bff.service';
 import { SessionService } from './session.service';
@@ -122,7 +121,7 @@ interface PendingStepUp {
 @Component({
   selector: 'hug-moderation-console',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, TargetTypeaheadComponent, ModStepUpComponent, MemberToolsComponent],
+  imports: [CommonModule, FormsModule, RouterLink, TargetTypeaheadComponent, ModStepUpComponent],
   templateUrl: './moderation-console.component.html',
   styleUrl: './moderation-console.component.scss',
 })

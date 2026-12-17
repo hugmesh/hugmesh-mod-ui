@@ -491,8 +491,40 @@
     (dismissed)="stepUpDismissed($event)"
   ></hug-mod-step-up>
 
-  <!-- ── Members: add one with a first password, give/take feature roles (admin-bff /bff/admin/members/**) ── -->
-  <hug-member-tools></hug-member-tools>
+  <!-- ── Administrator-only actions (DISABLED + helptext, no mod endpoint) ── -->
+  <h3 id="mc-admin-only-heading">Administrator-only actions</h3>
+  <p class="intro">
+    These actions have no moderator endpoint — they are shown here so the boundary
+    is explicit. Each is disabled but keeps keyboard focus so the reason is read out.
+  </p>
+  <ul class="mc-admin-only" aria-labelledby="mc-admin-only-heading">
+    <li>
+      <!-- General role grant/revoke: NO endpoint anywhere — role assignment happens
+           at Casdoor via the reconcile loop, never as a direct UI grant. -->
+      <button
+        type="button"
+        data-testid="mc-role-grant-disabled"
+        aria-disabled="true"
+        aria-describedby="mc-role-grant-help"
+      >Grant / revoke a role</button>
+      <span id="mc-role-grant-help" class="field-help" data-testid="mc-role-grant-help">
+        Granting or revoking a role is not a moderator action and has no endpoint — role assignment is handled by an administrator through the identity provider.
+      </span>
+    </li>
+    <li>
+      <!-- External-client GRANT: external-client roles are user owner-scoped
+           self-service in user-bff; neither mod-bff nor admin-bff can GRANT them. -->
+      <button
+        type="button"
+        data-testid="mc-external-client-disabled"
+        aria-disabled="true"
+        aria-describedby="mc-external-client-help"
+      >Grant an external-client role</button>
+      <span id="mc-external-client-help" class="field-help" data-testid="mc-external-client-help">
+        Granting external-client (Matrix/Mastodon app) access is an administrator action with no moderator endpoint. It lives in the admin console under Delegation → External clients, and is itself gated on the domain's external-client-grant capability.
+      </span>
+    </li>
+  </ul>
 
   <!-- ── Audit trail ───────────────────────────────────────────────── -->
   <h3 id="mc-audit-heading">Audit trail</h3>
