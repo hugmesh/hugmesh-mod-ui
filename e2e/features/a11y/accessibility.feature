@@ -24,31 +24,31 @@ Feature: mod-ui accessibility — skip link, landmarks, focusable-disabled contr
   So I can reach, understand, and operate every surface without a mouse
 
   Scenario: the skip link is the first tab stop and moves focus to main
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod"
-    Then "mod-domain-a" can tab to the skip link
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod"
+    Then "e2e-mod" can tab to the skip link
     And activating the skip link moves focus to the main region
 
   Scenario: the moderator home menu is a named landmark
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod"
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod"
     Then the moderator sections menu has an accessible name
     And the "mod-home-view" view has an accessible name
 
   Scenario: the moderation console region and its forms are all accessibly named
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/console"
     Then the "moderation-console-view" view has an accessible name
     And each moderation form is labelled by its heading
 
   Scenario: every console error region is an assertive alert
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" submits the ban form with an empty target
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" submits the ban form with an empty target
     Then every console error region is an assertive alert
 
   Scenario: focus returns to the main region after a guarded navigation
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    Then "mod-domain-a" sees the "moderation-console-view" view
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/console"
+    Then "e2e-mod" sees the "moderation-console-view" view
     And focus is restored to the main region after navigation

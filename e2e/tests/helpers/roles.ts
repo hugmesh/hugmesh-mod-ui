@@ -51,11 +51,11 @@ export const SEED_USERS: SeedUser[] = [
   //    may act OVER USERS (refer/recommend/ban/domain-lock/block) but is NOT a
   //    superset of admin: the DECIDE / role-grant / external-client controls are
   //    permanently disabled (no mod-bff endpoint). domain-a is the home tenant.
-  { username: 'mod-domain-a', passwordEnv: 'E2E_MOD_A_PASSWORD', provider: 'google', roles: ['mod'], kind: 'mod', domain: 'domain-a' },
+  { username: 'e2e-mod', passwordEnv: 'E2E_MOD_PASSWORD', provider: 'google', roles: ['mod'], kind: 'mod', domain: 'domain-a' },
 
   // ── A second-tenant mod — drives cross-tenant isolation: a domain-A mod must
   //    not be able to act on a domain-B user/instance, and vice-versa.
-  { username: 'mod-domain-b', passwordEnv: 'E2E_MOD_B_PASSWORD', provider: 'discord', roles: ['mod'], kind: 'mod', domain: 'domain-b' },
+  { username: 'e2e-tenant2-mod', passwordEnv: 'E2E_TENANT2_MOD_PASSWORD', provider: 'discord', roles: ['mod'], kind: 'mod', domain: 'domain-b' },
 
   // ── Admin — also admitted to the console (isMod() = mod OR admin). An admin
   //    DOES get a real, ENABLED approve/deny decide control per queue row here
@@ -64,22 +64,22 @@ export const SEED_USERS: SeedUser[] = [
   //    `decide` button with why-helptext. The admin still gets NO role-grant /
   //    external-client control (those have no endpoint for anyone). The real
   //    admin decide round-trip is exercised in cross-user/admin-decide.feature.
-  { username: 'admin-domain-a', passwordEnv: 'E2E_ADMIN_A_PASSWORD', provider: 'google', roles: ['admin'], kind: 'admin', domain: 'domain-a' },
+  { username: 'e2e-admin', passwordEnv: 'E2E_ADMIN_PASSWORD', provider: 'google', roles: ['admin'], kind: 'admin', domain: 'domain-a' },
 
   // ── A privileged TARGET the cross-user matrix uses: another moderator the
   //    mod-under-test must NOT be able to ban/domain-lock (the server 403s; the
   //    UI surfaces the rejection). Carries the 'mod' role as a target identity.
-  { username: 'mod-target', passwordEnv: 'E2E_MOD_TARGET_PASSWORD', provider: 'google', roles: ['mod'], kind: 'mod', domain: 'domain-a' },
+  { username: 'e2e-mod-2', passwordEnv: 'E2E_MOD_2_PASSWORD', provider: 'google', roles: ['mod'], kind: 'mod', domain: 'domain-a' },
 
   // ── Plain user — no mod/admin role; bounced to /login by modGuard. The floor
   //    of the DENY matrix, and the legitimate TARGET of a mod action.
-  { username: 'plain-user', passwordEnv: 'E2E_USER_PASSWORD', provider: 'google', roles: [], kind: 'user', domain: 'domain-a' },
+  { username: 'e2e-user', passwordEnv: 'E2E_USER_PASSWORD', provider: 'google', roles: [], kind: 'user', domain: 'domain-a' },
 
   // ── Superadmin — the TOP of the role cascade (SUPERADMIN > ADMIN > MOD > USER).
   //    Since operator decision 100 = A, mod-ui's isMod() and isAdmin() both
   //    recognise 'superadmin' alongside 'admin'. Seeded ['superadmin','admin'] —
   //    the same catalogue shape the admin-ui e2e uses for its superadmin persona.
-  { username: 'superadmin', passwordEnv: 'E2E_SUPERADMIN_PASSWORD', provider: 'google', roles: ['superadmin', 'admin'], kind: 'superadmin', domain: 'domain-a' },
+  { username: 'e2e-superadmin', passwordEnv: 'E2E_SUPERADMIN_PASSWORD', provider: 'google', roles: ['superadmin', 'admin'], kind: 'superadmin', domain: 'domain-a' },
 ];
 
 /**

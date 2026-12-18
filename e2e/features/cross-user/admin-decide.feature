@@ -32,67 +32,67 @@ Feature: Admin decide round-trip — approve/deny a referred request through the
   So the escalation chain closes here (not only in the admin console) and a failed decide never fakes a decision
 
   Scenario: an admin approves a referred request and both the admin and the referring mod see it approved
-    Given "mod-domain-a" is logged in in their own context
-    And "admin-domain-a" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" recommends "user-removal" of a unique target
-    And "mod-domain-a" sees the recommend success note
-    And "mod-domain-a" refers the queue row for the unique target
-    Then "mod-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" navigates to "/mod/console"
-    Then "admin-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" approves the queue row for the unique target
-    Then "admin-domain-a" sees the queue row for the unique target with status "approved" within 30 seconds
-    And "mod-domain-a" sees the queue row for the unique target with status "approved" within 30 seconds
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-admin" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" recommends "user-removal" of a unique target
+    And "e2e-mod" sees the recommend success note
+    And "e2e-mod" refers the queue row for the unique target
+    Then "e2e-mod" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" navigates to "/mod/console"
+    Then "e2e-admin" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" approves the queue row for the unique target
+    Then "e2e-admin" sees the queue row for the unique target with status "approved" within 30 seconds
+    And "e2e-mod" sees the queue row for the unique target with status "approved" within 30 seconds
 
   Scenario: an admin denies a referred request and both admin and mod see it denied
-    Given "mod-domain-a" is logged in in their own context
-    And "admin-domain-a" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" recommends "user-removal" of a unique target
-    And "mod-domain-a" sees the recommend success note
-    And "mod-domain-a" refers the queue row for the unique target
-    Then "mod-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" navigates to "/mod/console"
-    Then "admin-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" denies the queue row for the unique target
-    Then "admin-domain-a" sees the queue row for the unique target with status "denied" within 30 seconds
-    And "mod-domain-a" sees the queue row for the unique target with status "denied" within 30 seconds
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-admin" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" recommends "user-removal" of a unique target
+    And "e2e-mod" sees the recommend success note
+    And "e2e-mod" refers the queue row for the unique target
+    Then "e2e-mod" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" navigates to "/mod/console"
+    Then "e2e-admin" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" denies the queue row for the unique target
+    Then "e2e-admin" sees the queue row for the unique target with status "denied" within 30 seconds
+    And "e2e-mod" sees the queue row for the unique target with status "denied" within 30 seconds
 
   Scenario: a failed decide surfaces the honest mc-decide-error and leaves the row untouched
-    Given "mod-domain-a" is logged in in their own context
-    And "admin-domain-a" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" recommends "user-removal" of a unique target
-    And "mod-domain-a" sees the recommend success note
-    And "mod-domain-a" refers the queue row for the unique target
-    Then "mod-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" navigates to "/mod/console"
-    Then "admin-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" will have their next decide call fail with a server error
-    And "admin-domain-a" approves the queue row for the unique target
-    Then "admin-domain-a" sees the decide error
-    And "admin-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-admin" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" recommends "user-removal" of a unique target
+    And "e2e-mod" sees the recommend success note
+    And "e2e-mod" refers the queue row for the unique target
+    Then "e2e-mod" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" navigates to "/mod/console"
+    Then "e2e-admin" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" will have their next decide call fail with a server error
+    And "e2e-admin" approves the queue row for the unique target
+    Then "e2e-admin" sees the decide error
+    And "e2e-admin" sees the queue row for the unique target with status "referred" within 30 seconds
 
   Scenario: two admins double-decide the same referred row — it settles to one terminal status
-    # admin-domain-a and the superadmin (folded admin, same domain-a) both hold
+    # e2e-admin and the superadmin (folded admin, same domain-a) both hold
     # the same referred row on screen in their own contexts; one approves, the
     # other (stale view) denies. Whatever the server's re-decision semantics, the
     # row must settle to exactly ONE approved|denied terminal status — never two
     # contradictory terminals, never a phantom second row.
-    Given "mod-domain-a" is logged in in their own context
-    And "admin-domain-a" is logged in in their own context
-    And "superadmin" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" recommends "user-removal" of a unique target
-    And "mod-domain-a" sees the recommend success note
-    And "mod-domain-a" refers the queue row for the unique target
-    Then "mod-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" navigates to "/mod/console"
-    And "superadmin" navigates to "/mod/console"
-    Then "admin-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    And "superadmin" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "admin-domain-a" approves the queue row for the unique target
-    Then "admin-domain-a" sees the queue row for the unique target with status "approved" within 30 seconds
-    When "superadmin" denies the queue row for the unique target
-    Then "superadmin" sees the queue row for the unique target settle to a single terminal decided status within 30 seconds
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-admin" is logged in in their own context
+    And "e2e-superadmin" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" recommends "user-removal" of a unique target
+    And "e2e-mod" sees the recommend success note
+    And "e2e-mod" refers the queue row for the unique target
+    Then "e2e-mod" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" navigates to "/mod/console"
+    And "e2e-superadmin" navigates to "/mod/console"
+    Then "e2e-admin" sees the queue row for the unique target with status "referred" within 30 seconds
+    And "e2e-superadmin" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-admin" approves the queue row for the unique target
+    Then "e2e-admin" sees the queue row for the unique target with status "approved" within 30 seconds
+    When "e2e-superadmin" denies the queue row for the unique target
+    Then "e2e-superadmin" sees the queue row for the unique target settle to a single terminal decided status within 30 seconds

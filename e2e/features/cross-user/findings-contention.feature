@@ -4,8 +4,8 @@
 # role-gate DENYs, but never the resolveNote FAILURE branch ("rejected by the
 # server (it may already be resolved...)") nor two mods racing one held row.
 #
-# victim-creates-first: mod-domain-a seeds a REAL held finding (test-seed →
-# federation-api, self-only). Both domain-a mods (mod-domain-a + mod-target, the
+# victim-creates-first: e2e-mod seeds a REAL held finding (test-seed →
+# federation-api, self-only). Both domain-a mods (e2e-mod + e2e-mod-2, the
 # findings queue is domain-scoped) open /mod/findings while it is still held.
 # mod A confirms it (actioned); mod B, on the STALE view, dismisses the same id —
 # the server rejects the second resolve of an already-terminal finding, the UI
@@ -22,15 +22,15 @@ Feature: Findings double-resolve — a second moderator cannot re-resolve an alr
   So two moderators racing one held finding converge on one server-authoritative outcome
 
   Scenario: mod A confirms a held finding; mod B's stale dismiss is rejected and A's outcome stands
-    Given "mod-domain-a" is logged in in their own context
-    And "mod-domain-a" has seeded a held finding
-    And "mod-target" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/findings"
-    And "mod-target" navigates to "/mod/findings"
-    When "mod-domain-a" confirms the first held finding
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-mod" has seeded a held finding
+    And "e2e-mod-2" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod-2" navigates to "/mod/findings"
+    When "e2e-mod" confirms the first held finding
     Then the resolve request marked that finding actioned
     And the resolved finding is actually marked "actioned"
-    And "mod-domain-a" sees the resolve note containing "confirmed"
-    When "mod-target" dismisses the first held finding
-    Then "mod-target" sees the resolve note containing "rejected"
-    And "mod-target" sees the seeded finding resolved as "actioned"
+    And "e2e-mod" sees the resolve note containing "confirmed"
+    When "e2e-mod-2" dismisses the first held finding
+    Then "e2e-mod-2" sees the resolve note containing "rejected"
+    And "e2e-mod-2" sees the seeded finding resolved as "actioned"

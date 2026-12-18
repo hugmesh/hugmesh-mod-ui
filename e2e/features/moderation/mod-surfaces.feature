@@ -21,33 +21,33 @@ Feature: Moderation console surfaces — mod-over-user ALLOW, admin-only DENY
   So the moderator's deliberately narrow toolkit cannot escalate into admin power
 
   Scenario: a moderator reaches the moderator home (ALLOW)
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod"
-    Then "mod-domain-a" sees the "mod-home-view" view
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod"
+    Then "e2e-mod" sees the "mod-home-view" view
 
   Scenario: a moderator reaches the moderation console (ALLOW)
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    Then "mod-domain-a" sees the "moderation-console-view" view
-    And "mod-domain-a" sees the moderation queue table
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/console"
+    Then "e2e-mod" sees the "moderation-console-view" view
+    And "e2e-mod" sees the moderation queue table
 
   Scenario: an admin is also admitted to the console (ALLOW — mod OR admin)
-    Given "admin-domain-a" has a seeded session
-    When "admin-domain-a" navigates to "/mod/console"
-    Then "admin-domain-a" sees the "moderation-console-view" view
+    Given "e2e-admin" has a seeded session
+    When "e2e-admin" navigates to "/mod/console"
+    Then "e2e-admin" sees the "moderation-console-view" view
 
   Scenario: a plain user is bounced from the moderation console (DENY floor)
-    Given "plain-user" has a seeded session
-    When "plain-user" navigates to "/mod/console"
-    Then "plain-user" is redirected to the login page
+    Given "e2e-user" has a seeded session
+    When "e2e-user" navigates to "/mod/console"
+    Then "e2e-user" is redirected to the login page
 
   Scenario: a plain user is bounced from the moderator home (DENY floor)
-    Given "plain-user" has a seeded session
-    When "plain-user" navigates to "/mod"
-    Then "plain-user" is redirected to the login page
+    Given "e2e-user" has a seeded session
+    When "e2e-user" navigates to "/mod"
+    Then "e2e-user" is redirected to the login page
 
   Scenario: a signed-out visitor is bounced from the moderation console (anonymous floor)
-    # Below even the plain-user floor: no hug.session was EVER written in this
+    # Below even the e2e-user floor: no hug.session was EVER written in this
     # context, so the guard's null-session branch is what bounces the navigation.
     Given a signed-out visitor
     When the signed-out visitor navigates to "/mod/console"
@@ -61,18 +61,18 @@ Feature: Moderation console surfaces — mod-over-user ALLOW, admin-only DENY
   # the console renders AND a real write is accepted. The write half needs the
   # HttpOnly bff_ cookie, so this persona logs in for real.
   Scenario: a superadmin reaches the console through the folded admin role and can act
-    Given "superadmin" is logged in
-    When "superadmin" navigates to "/mod/console"
-    Then "superadmin" sees the "moderation-console-view" view
-    When "superadmin" recommends "instance-block" of a unique target
-    Then "superadmin" sees the recommend success note
+    Given "e2e-superadmin" is logged in
+    When "e2e-superadmin" navigates to "/mod/console"
+    Then "e2e-superadmin" sees the "moderation-console-view" view
+    When "e2e-superadmin" recommends "instance-block" of a unique target
+    Then "e2e-superadmin" sees the recommend success note
 
   # ── Required-field validation surfaces in a role=alert region ──────────────
   Scenario: banning with an empty target is rejected with an accessible validation alert
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" submits the ban form with an empty target
-    Then "mod-domain-a" sees a required-target validation alert on the ban form
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" submits the ban form with an empty target
+    Then "e2e-mod" sees a required-target validation alert on the ban form
 
   # ── API honest-envelope: a desired-state write NEVER claims synchronous success ──
   # Ban/lift are applied by the reconcile loop (202 pending-reconcile always);
@@ -84,25 +84,25 @@ Feature: Moderation console surfaces — mod-over-user ALLOW, admin-only DENY
   # localStorage session would fire them anonymously and see 401, never the
   # envelope) — so these personas log in for real.
   Scenario: a matrix-platform ban returns the honest 202 pending-reconcile envelope
-    Given "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" POSTs "/bff/mod/ban" with body "{\"platform\":\"matrix\",\"target\":\"plain-user\",\"ttlSeconds\":60}"
+    Given "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" POSTs "/bff/mod/ban" with body "{\"platform\":\"matrix\",\"target\":\"plain-user\",\"ttlSeconds\":60}"
     Then the response is the honest 202 pending-reconcile envelope
 
   Scenario: a mastodon-platform ban returns the honest 202 pending-reconcile envelope
-    Given "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" POSTs "/bff/mod/ban" with body "{\"platform\":\"mastodon\",\"target\":\"plain-user\",\"ttlSeconds\":60}"
+    Given "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" POSTs "/bff/mod/ban" with body "{\"platform\":\"mastodon\",\"target\":\"plain-user\",\"ttlSeconds\":60}"
     Then the response is the honest 202 pending-reconcile envelope
 
   Scenario: a matrix-platform server-wide block reports the stubbed leg, never success
-    Given "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" POSTs "/bff/mod/block" with body "{\"platform\":\"matrix\",\"scope\":\"user\",\"target\":\"@spammer:evil.example\",\"reason\":\"e2e honest envelope\"}"
+    Given "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" POSTs "/bff/mod/block" with body "{\"platform\":\"matrix\",\"scope\":\"user\",\"target\":\"@spammer:evil.example\",\"reason\":\"e2e honest envelope\"}"
     Then the response reports the Matrix block leg as stubbed and pending
 
   Scenario: a mastodon-platform server-wide block reports pending, never a fake OK
-    Given "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" POSTs "/bff/mod/block" with body "{\"platform\":\"mastodon\",\"scope\":\"instance\",\"target\":\"evil.example\",\"reason\":\"e2e honest envelope\"}"
+    Given "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" POSTs "/bff/mod/block" with body "{\"platform\":\"mastodon\",\"scope\":\"instance\",\"target\":\"evil.example\",\"reason\":\"e2e honest envelope\"}"
     Then the response reports the Mastodon block leg as pending and never ok

@@ -21,7 +21,7 @@
 #     query `actioned` (boolean → "true"/"false"). rootUrl '' → same-origin.
 #   - mod-bff-api SecurityConfig.commonRoutes: the WHOLE /bff/mod/** path is gated
 #     at the FILTER-CHAIN level to hasAnyRole('MOD','ADMIN','SUPERADMIN'), so a
-#     plain-user or anonymous POST to the resolve endpoint is rejected by the chain
+#     e2e-user or anonymous POST to the resolve endpoint is rejected by the chain
 #     itself BEFORE any {id} lookup runs — an id-independent, deterministic
 #     role-gate oracle (no fabricated-resource DENY), exactly as the GET guard in
 #     findings-panel.feature.
@@ -41,12 +41,12 @@
 #     the outcome.
 #
 # SEED: the round-trip (Confirm / Dismiss) and the real-id DENY pair below all
-# start with `"mod-domain-a" has seeded a held finding` — POST
+# start with `"e2e-mod" has seeded a held finding` — POST
 # /bff/mod/findings/test-seed (mod-bff-api TestSeedFindingController), which
 # calls federation-api's PRODUCTION POST /api/federation/findings (the SAME
 # SystemFindingService write user-bff's pre-publish avatar-vision check would
 # use) through the caller's own forwarded bearer. federation-api's file() is
-# self-only, so the seeded finding's content-owner is mod-domain-a themselves —
+# self-only, so the seeded finding's content-owner is e2e-mod themselves —
 # no cross-user write capability, no parallel/hand-written insert. Ships DARK
 # behind app.test-seed.enabled: a misconfigured e2e run gets a real 503 from the
 # seed step itself (asserted, not swallowed) rather than a silently-empty queue.
@@ -77,40 +77,40 @@ Feature: System-findings triage — view the queue, filter by disposition, resol
 
   # ── VIEW: the triage surface a moderator reads ─────────────────────────────
   Scenario: the findings panel shows the triage columns a moderator reads
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    Then "mod-domain-a" sees the "findings-panel-view" view
-    And "mod-domain-a" sees the finding-queue triage columns
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    Then "e2e-mod" sees the "findings-panel-view" view
+    And "e2e-mod" sees the finding-queue triage columns
 
   Scenario: the disposition filter offers exactly the closed finding-status vocabulary
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    Then "mod-domain-a" sees the finding status filter offering the held, actioned and dismissed dispositions
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    Then "e2e-mod" sees the finding status filter offering the held, actioned and dismissed dispositions
 
   Scenario: an empty finding queue announces itself rather than showing a blank table
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    Then "mod-domain-a" sees the empty finding-queue message when there are no findings
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    Then "e2e-mod" sees the empty finding-queue message when there are no findings
 
   # ── FILTER: narrowing the queue reloads it scoped ──────────────────────────
   # The observable oracle is the reload the select fires, captured as an outbound
   # GET — proving applyStatusFilter() re-queried the chosen disposition.
   Scenario: filtering to held reloads the queue scoped to held findings
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-a" filters the findings queue by "held"
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod" filters the findings queue by "held"
     Then the findings queue reload was scoped to the "held" disposition
 
   Scenario: filtering to actioned reloads the queue scoped to actioned findings
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-a" filters the findings queue by "actioned"
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod" filters the findings queue by "actioned"
     Then the findings queue reload was scoped to the "actioned" disposition
 
   Scenario: clearing the filter back to all reloads the whole queue unscoped
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-a" clears the findings filter back to all
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod" clears the findings filter back to all
     Then the findings queue reload carried no disposition scope
 
   # ── RESOLVE (API gate, id-independent): the resolve endpoint's role boundary
@@ -120,8 +120,8 @@ Feature: System-findings triage — view the queue, filter by disposition, resol
   # (documented, id-agnostic exception to the fabricated-id rule — see
   # findings-panel.feature's matching GET trio).
   Scenario: the mod-bff rejects a plain user from resolving a finding (403, role gate)
-    Given "plain-user" is logged in
-    When "plain-user" POSTs "/bff/mod/findings/1/resolve?actioned=true" with body "{}"
+    Given "e2e-user" is logged in
+    When "e2e-user" POSTs "/bff/mod/findings/1/resolve?actioned=true" with body "{}"
     Then the response status is 403
 
   Scenario: an unauthenticated client cannot resolve a finding (401)
@@ -136,32 +136,32 @@ Feature: System-findings triage — view the queue, filter by disposition, resol
   #    (the finding's status actually changed server-side — not just a 200),
   #    and the accessible note the mod is shown.
   Scenario: a moderator confirms a held finding (actioned=true) and is told so
-    Given "mod-domain-a" is logged in
-    And "mod-domain-a" has seeded a held finding
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-a" confirms the first held finding
+    Given "e2e-mod" is logged in
+    And "e2e-mod" has seeded a held finding
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod" confirms the first held finding
     Then the resolve request marked that finding actioned
     And the resolved finding is actually marked "actioned"
-    And "mod-domain-a" sees the resolve note containing "confirmed"
+    And "e2e-mod" sees the resolve note containing "confirmed"
 
   Scenario: a moderator dismisses a held finding (actioned=false) and is told so
-    Given "mod-domain-a" is logged in
-    And "mod-domain-a" has seeded a held finding
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-a" dismisses the first held finding
+    Given "e2e-mod" is logged in
+    And "e2e-mod" has seeded a held finding
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-mod" dismisses the first held finding
     Then the resolve request cleared that finding as dismissed
     And the resolved finding is actually marked "dismissed"
-    And "mod-domain-a" sees the resolve note containing "dismissed"
+    And "e2e-mod" sees the resolve note containing "dismissed"
 
   # ── RESOLVE (API gate, victim-creates-first): DENY against a REAL finding ──
   # The ALLOW half of this pair is the confirm/dismiss scenarios above (the
   # SAME test-seed fixture mechanism); here a DIFFERENT, unprivileged actor
-  # (plain-user) attempts to resolve a finding that GENUINELY EXISTS — not a
+  # (e2e-user) attempts to resolve a finding that GENUINELY EXISTS — not a
   # fabricated id that could vacuously 403/404 regardless of whether the
   # resource is real.
   Scenario: the mod-bff rejects a plain user from resolving a REAL seeded finding (403)
-    Given "mod-domain-a" is logged in in their own context
-    And "mod-domain-a" has seeded a held finding
-    And "plain-user" is logged in in their own context
-    When "plain-user" attempts to resolve the seeded finding as actioned "true"
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-mod" has seeded a held finding
+    And "e2e-user" is logged in in their own context
+    When "e2e-user" attempts to resolve the seeded finding as actioned "true"
     Then the response status is 403
