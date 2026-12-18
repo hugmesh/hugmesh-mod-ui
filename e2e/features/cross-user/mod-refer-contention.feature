@@ -6,7 +6,7 @@
 #
 # Both mods are SAME-tenant (domain-a): the federation moderation queue is
 # domain-scoped, so a domain-B mod would not see the row at all — the honest
-# "second moderator" here is mod-target (a domain-a mod). Each persona logs in
+# "second moderator" here is e2e-mod-2 (a domain-a mod). Each persona logs in
 # for real in their own context (the queue write + reload ride the bff_ cookie).
 # The row is created with a per-scenario UNIQUE target, so mod B asserts THAT
 # exact row — never a fabricated id.
@@ -21,13 +21,13 @@ Feature: Refer contention — after mod A refers, mod B sees that row's refer co
   So a second moderator cannot double-refer a row that is already escalated
 
   Scenario: mod B's reloaded queue shows the row mod A referred as referred with refer disabled
-    Given "mod-domain-a" is logged in in their own context
-    And "mod-target" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" recommends "user-removal" of a unique target
-    And "mod-domain-a" sees the recommend success note
-    And "mod-domain-a" refers the queue row for the unique target
-    Then "mod-domain-a" sees the queue row for the unique target with status "referred" within 30 seconds
-    When "mod-target" navigates to "/mod/console"
-    Then "mod-target" sees the queue row for the unique target with status "referred" within 30 seconds
-    And "mod-target" sees the refer control disabled on the queue row for the unique target
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-mod-2" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" recommends "user-removal" of a unique target
+    And "e2e-mod" sees the recommend success note
+    And "e2e-mod" refers the queue row for the unique target
+    Then "e2e-mod" sees the queue row for the unique target with status "referred" within 30 seconds
+    When "e2e-mod-2" navigates to "/mod/console"
+    Then "e2e-mod-2" sees the queue row for the unique target with status "referred" within 30 seconds
+    And "e2e-mod-2" sees the refer control disabled on the queue row for the unique target

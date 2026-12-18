@@ -6,17 +6,17 @@
 #
 # The mod-action audit trail is DOMAIN-scoped server-side (ModController.auditTrail
 # uses the validated issuer-derived DOMAIN_<x> as a WHERE predicate), so the
-# second observer is a SAME-tenant mod (mod-target, domain-a) — a domain-B mod
+# second observer is a SAME-tenant mod (e2e-mod-2, domain-a) — a domain-B mod
 # would correctly NOT see it (that boundary is its own concern, covered by the
 # findings/ban cross-tenant DENYs). Honesty:
-#   - mod-domain-a blocks a per-scenario UNIQUE @spammer target (server-wide user
+#   - e2e-mod blocks a per-scenario UNIQUE @spammer target (server-wide user
 #     block, always locally audited) — the unique target is the strong row oracle.
 #   - The acting mod asserts the audit row (Target = the unique value) and its
 #     Actor cell is captured.
-#   - mod-target (own context, real login, same tenant) reloads the console and
+#   - e2e-mod-2 (own context, real login, same tenant) reloads the console and
 #     sees the SAME row with the SAME Actor — proving the trail is a shared server
 #     record, not a per-browser echo (a per-browser echo would be empty, or show
-#     mod-target as the actor).
+#     e2e-mod-2 as the actor).
 #
 # @cluster — needs the live stack (host shell + mod-bff + the mod_action store).
 # Ships dark; compiles + discovers offline.
@@ -28,11 +28,11 @@ Feature: Audit trail — a mod action is a visible, shared record across same-te
   So "always locally audited" is a verifiable guarantee, not a per-browser illusion
 
   Scenario: a mod's block appears in the audit trail and a second same-tenant mod sees the same row
-    Given "mod-domain-a" is logged in in their own context
-    And "mod-target" is logged in in their own context
-    And "mod-domain-a" navigates to "/mod/console"
-    When "mod-domain-a" records a server-wide user block for a unique target
-    Then "mod-domain-a" sees the block recorded note
-    And "mod-domain-a" sees the audit row for the unique target with a recorded actor
-    When "mod-target" navigates to "/mod/console"
-    Then "mod-target" also sees the same audit row for the unique target within 30 seconds
+    Given "e2e-mod" is logged in in their own context
+    And "e2e-mod-2" is logged in in their own context
+    And "e2e-mod" navigates to "/mod/console"
+    When "e2e-mod" records a server-wide user block for a unique target
+    Then "e2e-mod" sees the block recorded note
+    And "e2e-mod" sees the audit row for the unique target with a recorded actor
+    When "e2e-mod-2" navigates to "/mod/console"
+    Then "e2e-mod-2" also sees the same audit row for the unique target within 30 seconds

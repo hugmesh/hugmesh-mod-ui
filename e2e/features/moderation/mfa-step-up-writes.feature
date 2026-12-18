@@ -34,21 +34,21 @@ Feature: Sensitive moderation writes challenge for MFA step-up before submitting
 
   Scenario: a ban on a plain user pauses on a step-up challenge before it is accepted
     Given the MFA step-up gate is armed on this stack
-    And "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    Then "mod-domain-a" sees the step-up challenge dialog
+    And "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    Then "e2e-mod" sees the step-up challenge dialog
 
   Scenario: a domain-lock write pauses on the same step-up challenge
     Given the MFA step-up gate is armed on this stack
-    And "mod-domain-a" is logged in
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" domain-locks "plain-user" on the "mastodon" platform
-    Then "mod-domain-a" sees the step-up challenge dialog
+    And "e2e-mod" is logged in
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" domain-locks "e2e-user" on the "mastodon" platform
+    Then "e2e-mod" sees the step-up challenge dialog
 
   Scenario: the server-wide block write pauses on the same step-up challenge
     Given the MFA step-up gate is armed on this stack
-    And "admin-domain-a" is logged in
-    When "admin-domain-a" navigates to "/mod/console"
-    And "admin-domain-a" blocks "evil.example" at "instance" scope
-    Then "admin-domain-a" sees the step-up challenge dialog
+    And "e2e-admin" is logged in
+    When "e2e-admin" navigates to "/mod/console"
+    And "e2e-admin" blocks "evil.example" at "instance" scope
+    Then "e2e-admin" sees the step-up challenge dialog

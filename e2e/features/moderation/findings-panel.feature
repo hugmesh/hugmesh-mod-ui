@@ -14,7 +14,7 @@
 #     additionally gated at the FILTER-CHAIN level to
 #     hasAnyRole('MOD','ADMIN','SUPERADMIN') — a caller without any of those
 #     roles is rejected by the chain itself, before any method body or id/domain
-#     lookup ever runs. That makes a plain-user GET /bff/mod/findings a clean,
+#     lookup ever runs. That makes a e2e-user GET /bff/mod/findings a clean,
 #     ownership-independent ROLE-GATE oracle (deterministic 403), unlike the
 #     privileged-target DENYs in mod-isolation.feature (which need a REAL victim
 #     id because THAT check happens inside the service after authorization).
@@ -46,21 +46,21 @@ Feature: System-findings panel — mod/admin ALLOW, plain-user and anonymous DEN
 
   # ── UI-layer guard (mirrors mod-surfaces.feature's ALLOW/DENY floor) ───────
   Scenario: a moderator reaches the findings panel (ALLOW)
-    Given "mod-domain-a" has a seeded session
-    When "mod-domain-a" navigates to "/mod/findings"
-    Then "mod-domain-a" sees the "findings-panel-view" view
-    And "mod-domain-a" sees the finding queue table
+    Given "e2e-mod" has a seeded session
+    When "e2e-mod" navigates to "/mod/findings"
+    Then "e2e-mod" sees the "findings-panel-view" view
+    And "e2e-mod" sees the finding queue table
 
   Scenario: an admin is also admitted to the findings panel (ALLOW — mod OR admin)
-    Given "admin-domain-a" has a seeded session
-    When "admin-domain-a" navigates to "/mod/findings"
-    Then "admin-domain-a" sees the "findings-panel-view" view
-    And "admin-domain-a" sees the finding queue table
+    Given "e2e-admin" has a seeded session
+    When "e2e-admin" navigates to "/mod/findings"
+    Then "e2e-admin" sees the "findings-panel-view" view
+    And "e2e-admin" sees the finding queue table
 
   Scenario: a plain user is bounced from the findings panel (DENY floor)
-    Given "plain-user" has a seeded session
-    When "plain-user" navigates to "/mod/findings"
-    Then "plain-user" is redirected to the login page
+    Given "e2e-user" has a seeded session
+    When "e2e-user" navigates to "/mod/findings"
+    Then "e2e-user" is redirected to the login page
 
   Scenario: a signed-out visitor is bounced from the findings panel (anonymous floor)
     Given a signed-out visitor
@@ -68,28 +68,28 @@ Feature: System-findings panel — mod/admin ALLOW, plain-user and anonymous DEN
     Then the signed-out visitor is redirected to the login page
 
   Scenario: each tenant mod reaches only their own findings panel (parallel ALLOW)
-    Given "mod-domain-a" has a seeded session in their own context
-    And "mod-domain-b" has a seeded session in their own context
-    When "mod-domain-a" navigates to "/mod/findings"
-    And "mod-domain-b" navigates to "/mod/findings"
-    Then "mod-domain-a" sees the "findings-panel-view" view
-    And "mod-domain-b" sees the "findings-panel-view" view
+    Given "e2e-mod" has a seeded session in their own context
+    And "e2e-tenant2-mod" has a seeded session in their own context
+    When "e2e-mod" navigates to "/mod/findings"
+    And "e2e-tenant2-mod" navigates to "/mod/findings"
+    Then "e2e-mod" sees the "findings-panel-view" view
+    And "e2e-tenant2-mod" sees the "findings-panel-view" view
 
   # ── API-layer guard backing the UI (fail-closed at the mod-bff) ────────────
   # These three form the ALLOW+DENY pair the wave requires for a privileged
-  # feature: a real mod is admitted, a real plain-user session (no mod/admin
+  # feature: a real mod is admitted, a real e2e-user session (no mod/admin
   # role) is rejected by the SAME filter-chain rule, and an anonymous caller is
   # rejected earlier still. All three fire the SAME GET — no id, no lookup, no
   # fabricated-resource oracle: the response code is decided entirely by the
   # caller's role.
   Scenario: the mod-bff admits a moderator to the findings queue (ALLOW)
-    Given "mod-domain-a" is logged in
-    When "mod-domain-a" GETs "/bff/mod/findings"
+    Given "e2e-mod" is logged in
+    When "e2e-mod" GETs "/bff/mod/findings"
     Then the response status is 200
 
   Scenario: the mod-bff rejects a plain user from the findings queue (403, role gate)
-    Given "plain-user" is logged in
-    When "plain-user" GETs "/bff/mod/findings"
+    Given "e2e-user" is logged in
+    When "e2e-user" GETs "/bff/mod/findings"
     Then the response status is 403
 
   Scenario: an unauthenticated client cannot read the findings queue (401)

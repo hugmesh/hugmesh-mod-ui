@@ -29,7 +29,7 @@ function pageOf(username: string) {
 // MUST already be logged in (the real Casdoor round-trip, not a seeded
 // localStorage session) so the HttpOnly bff_ cookie travels — federation-api's
 // file() endpoint is self-only, so the seeded finding's content-owner is
-// THIS caller (mod-domain-a), which is exactly who resolves it next.
+// THIS caller (e2e-mod), which is exactly who resolves it next.
 
 Given('{string} has seeded a held finding', async ({ user }, username: string) => {
   const page = pageOf(user(username).username);

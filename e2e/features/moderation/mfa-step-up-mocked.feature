@@ -54,84 +54,84 @@ Feature: The step-up loop on sensitive moderation writes, against the documented
   So a moderator's ban, domain-lock or block is never silently dropped and never silently applied
 
   Scenario: a mod's ban is paused by the step-up signal, not applied
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write demanding a step-up
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    Then "mod-domain-a" is offered the MFA step-up challenge
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    Then "e2e-mod" is offered the MFA step-up challenge
     And the "ban" write has been sent exactly once so far
-    And no ban accepted note is shown to "mod-domain-a"
+    And no ban accepted note is shown to "e2e-mod"
 
   Scenario: an admin's server-wide block is paused the same way
-    Given "admin-domain-a" has a seeded session
+    Given "e2e-admin" has a seeded session
     And the mod-bff will refuse the next "block" write demanding a step-up
-    When "admin-domain-a" navigates to "/mod/console"
-    And "admin-domain-a" blocks "evil.example" at "instance" scope
-    Then "admin-domain-a" is offered the MFA step-up challenge
+    When "e2e-admin" navigates to "/mod/console"
+    And "e2e-admin" blocks "evil.example" at "instance" scope
+    Then "e2e-admin" is offered the MFA step-up challenge
     And the "block" write has been sent exactly once so far
 
   Scenario: a mod's domain-lock is paused the same way
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "domain-lock" write demanding a step-up
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" domain-locks "plain-user" on the "mastodon" platform
-    Then "mod-domain-a" is offered the MFA step-up challenge
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" domain-locks "e2e-user" on the "mastodon" platform
+    Then "e2e-mod" is offered the MFA step-up challenge
     And the "domain-lock" write has been sent exactly once so far
 
   Scenario: a bare 403 is an ordinary refusal and never pops the challenge
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write with a bare 403
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "mod-target" on "matrix"
-    Then "mod-domain-a" sees the ban rejected alert
-    And "mod-domain-a" is not offered any MFA step-up challenge
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-mod-2" on "matrix"
+    Then "e2e-mod" sees the ban rejected alert
+    And "e2e-mod" is not offered any MFA step-up challenge
     And the "ban" write has been sent exactly once so far
 
   Scenario: a satisfied challenge re-issues the identical ban once and it is accepted
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write demanding a step-up
     And the MFA challenge endpoint will accept any code
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    And "mod-domain-a" confirms the step-up with the code "123456"
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    And "e2e-mod" confirms the step-up with the code "123456"
     Then the "ban" write was re-issued exactly once with the identical body
-    And "mod-domain-a" sees the ban accepted note
+    And "e2e-mod" sees the ban accepted note
 
   Scenario: declining the challenge leaves the write unapplied and says so
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write demanding a step-up
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    And "mod-domain-a" declines the step-up challenge
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    And "e2e-mod" declines the step-up challenge
     Then the "ban" write has been sent exactly once so far
-    And "mod-domain-a" sees the "ban" form report that nothing was changed
+    And "e2e-mod" sees the "ban" form report that nothing was changed
 
   Scenario: a dark MFA surface is reported honestly instead of a retry that cannot succeed
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write demanding a step-up
     And the MFA surface answers dark
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    And "mod-domain-a" confirms the step-up with the code "123456"
-    Then "mod-domain-a" sees the step-up challenge report that MFA is not enabled here
-    When "mod-domain-a" closes the dark step-up notice
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    And "e2e-mod" confirms the step-up with the code "123456"
+    Then "e2e-mod" sees the step-up challenge report that MFA is not enabled here
+    When "e2e-mod" closes the dark step-up notice
     Then the "ban" write has been sent exactly once so far
-    And "mod-domain-a" sees the "ban" form report that nothing was changed
+    And "e2e-mod" sees the "ban" form report that nothing was changed
 
   Scenario: the step-up refusal loads login-ui's federated challenge in place
-    Given "mod-domain-a" has a seeded session
+    Given "e2e-mod" has a seeded session
     And the mod-bff will refuse the next "ban" write demanding a step-up
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    Then the console of "mod-domain-a" requested the login remote entry "/login/remoteEntry.json"
-    And "mod-domain-a" sees the federated login-ui MFA challenge in place
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    Then the console of "e2e-mod" requested the login remote entry "/login/remoteEntry.json"
+    And "e2e-mod" sees the federated login-ui MFA challenge in place
     And the "ban" write has been sent exactly once so far
 
   Scenario: when the login remote entry cannot be fetched, the refusal degrades to the returnTo link
-    Given "mod-domain-a" has a seeded session
-    And the login remote entry cannot be fetched by "mod-domain-a"
+    Given "e2e-mod" has a seeded session
+    And the login remote entry cannot be fetched by "e2e-mod"
     And the mod-bff will refuse the next "ban" write demanding a step-up
-    When "mod-domain-a" navigates to "/mod/console"
-    And "mod-domain-a" bans "plain-user" on "matrix"
-    Then "mod-domain-a" is offered a link to the platform MFA challenge returning to "/mod/console"
+    When "e2e-mod" navigates to "/mod/console"
+    And "e2e-mod" bans "e2e-user" on "matrix"
+    Then "e2e-mod" is offered a link to the platform MFA challenge returning to "/mod/console"
     And the "ban" write has been sent exactly once so far
