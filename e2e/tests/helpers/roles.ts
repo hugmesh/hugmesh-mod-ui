@@ -238,6 +238,32 @@ export async function seedSession(page: Page, user: SeedUser): Promise<void> {
     },
     ['hug.session', JSON.stringify(session)] as const,
   );
+  await seedRealSession(page, user);
+}
+
+/**
+ * Give a seeded persona a REAL gateway session too (hugmesh-generator#618).
+ *
+ * Against a live gateway the hug.session mirror alone mounts no remote: the
+ * gateway serves each remoteEntry.json only to a request that carries a real
+ * `bff_` session cookie, so a seeded row could never load the remote behind it.
+ * With E2E_SEED_REAL_SESSION=1 the persona is also signed in through the
+ * gateway's native POST /bff/login on this page's own context, so the HttpOnly
+ * cookie lands in the cookie jar the page uses. Off by default: the offline
+ * scenarios still need no BFF. A non-200 fails the step by name rather than
+ * leaving a page that looks signed in and loads nothing.
+ */
+async function seedRealSession(page: Page, user: SeedUser): Promise<void> {
+  if (process.env['E2E_SEED_REAL_SESSION'] !== '1') return;
+  const res = await page.context().request.post('/bff/login', {
+    data: { username: user.username, password: passwordFor(user) },
+  });
+  if (res.status() !== 200) {
+    throw new Error(
+      `E2E_SEED_REAL_SESSION=1: POST /bff/login for "${user.username}" answered ${res.status()}. ` +
+        'The persona must exist on this stack: run `make stack-seed` (hugmesh-generator) first.',
+    );
+  }
 }
 
 /** Clear the session — used between role swaps so a stale identity doesn't carry
