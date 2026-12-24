@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { ModHomeComponent } from './mod-home.component';
 import { ModerationConsoleComponent } from './moderation-console.component';
 import { FindingsPanelComponent } from './findings-panel.component';
+import { DiscordBridgeComponent } from './discord-bridge.component';
 import { modGuard } from './mod.guard';
 
 /**
@@ -13,6 +14,7 @@ import { modGuard } from './mod.guard';
  *   refer-to-admin + ban/lift + domain-lock + server-wide block + audit trail).
  * - `/mod/findings` → {@link FindingsPanelComponent}     — automated edge-AI
  *   system-finding queue (list + confirm/dismiss).
+ * - `/mod/discord-bridge` → {@link DiscordBridgeComponent} — link Discord channels to Matrix rooms.
  *
  * MOD/ADMIN role is enforced server-side by the mod-bff-api. {@link modGuard} is
  * applied here as `canActivate` for defence-in-depth: it prevents loading the
@@ -25,4 +27,5 @@ export const MOD_ROUTES: Routes = [
   { path: '', component: ModHomeComponent, canActivate: [modGuard] },
   { path: 'console', component: ModerationConsoleComponent, canActivate: [modGuard] },
   { path: 'findings', component: FindingsPanelComponent, canActivate: [modGuard] },
+  { path: 'discord-bridge', component: DiscordBridgeComponent, canActivate: [modGuard] },
 ];
