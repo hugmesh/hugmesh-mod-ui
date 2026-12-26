@@ -69,7 +69,12 @@ describe('DiscordBridgeComponent', () => {
     await done;
     expect(f.componentInstance.links().length).toBe(0);
   });
+});
 
+// Outside the component block: this test renders nothing, so it must not run that block's
+// afterEach, whose http is unset when this test happens to run first in a random order
+// ("Cannot read properties of undefined (reading 'verify')").
+describe('bridgeFailure', () => {
   it('explains a mesh without the bridge', () => {
     expect(bridgeFailure({ status: 503 })).toContain('not set up');
     expect(bridgeFailure({ status: 502 })).toContain('could not be reached');
