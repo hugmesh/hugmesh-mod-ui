@@ -1,15 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DiscordBridgeComponent, bridgeFailure } from './discord-bridge.component';
+import { DiscordBridgeComponent, bridgeFailure, safeInvite } from './discord-bridge.component';
 
 const SERVERS = { servers: [{ id: '1', name: 'Cafe', channels: [{ id: '10', name: 'general' }] }] };
+const INVITE = 'https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=68608';
 const LINK = { discord_channel_id: '10', matrix_room_id: '!r:x.org', pinned: false, channel: 'general', server: 'Cafe' };
 
 describe('DiscordBridgeComponent', () => {
   let http: HttpTestingController;
 
-  async function render(links: unknown[] = []) {
+  async function render(links: unknown[] = [], servers: unknown = SERVERS) {
     await TestBed.configureTestingModule({
       imports: [DiscordBridgeComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -17,7 +18,7 @@ describe('DiscordBridgeComponent', () => {
     http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(DiscordBridgeComponent);
     f.detectChanges();
-    http.expectOne('/bff/mod/discord-bridge/servers').flush(SERVERS);
+    http.expectOne('/bff/mod/discord-bridge/servers').flush(servers);
     http.expectOne('/bff/mod/discord-bridge/links').flush({ links });
     await f.whenStable();
     await new Promise((r) => setTimeout(r));
@@ -31,6 +32,22 @@ describe('DiscordBridgeComponent', () => {
     const f = await render([LINK]);
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="db-link-10"]')!.textContent).toContain('!r:x.org');
+    expect(el.querySelectorAll('option').length).toBe(2);
+  });
+
+  it("offers Discord's link for adding the bot, opened in a new tab", async () => {
+    const f = await render([], { ...SERVERS, invite_url: INVITE });
+    const a = (f.nativeElement as HTMLElement).querySelector('[data-testid="db-invite"]') as HTMLAnchorElement;
+    expect(a.getAttribute('href')).toBe(INVITE);
+    expect(a.target).toBe('_blank');
+    expect(a.rel).toContain('noopener');
+  });
+
+  it('says so when the bot has not signed in yet, and still lists the servers', async () => {
+    const f = await render([], { ...SERVERS, invite_url: null });
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="db-invite"]')).toBeNull();
+    expect(el.querySelector('[data-testid="db-no-invite"]')).not.toBeNull();
     expect(el.querySelectorAll('option').length).toBe(2);
   });
 
@@ -68,6 +85,17 @@ describe('DiscordBridgeComponent', () => {
     req.flush({ links: [] });
     await done;
     expect(f.componentInstance.links().length).toBe(0);
+  });
+});
+
+describe('safeInvite', () => {
+  it("keeps only Discord's own authorize page", () => {
+    expect(safeInvite(INVITE)).toBe(INVITE);
+    expect(safeInvite('https://evil.example/oauth2/authorize?x')).toBeNull();
+    expect(safeInvite('javascript:alert(1)')).toBeNull();
+    expect(safeInvite('https://discord.com/oauth2/authorize?a b')).toBeNull();
+    expect(safeInvite(null)).toBeNull();
+    expect(safeInvite(7)).toBeNull();
   });
 });
 

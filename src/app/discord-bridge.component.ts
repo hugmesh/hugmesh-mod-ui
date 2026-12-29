@@ -8,6 +8,12 @@ interface Server { id: string; name: string; channels: Channel[] }
 interface Link { discord_channel_id: string; matrix_room_id: string; pinned: boolean; channel: string | null; server: string | null }
 
 const BASE = '/bff/mod/discord-bridge';
+const INVITE_PREFIX = 'https://discord.com/oauth2/authorize?';
+
+/** The bridge's link for adding its bot to a server, kept only when it is Discord's own authorize page. */
+export function safeInvite(url: unknown): string | null {
+  return typeof url === 'string' && url.startsWith(INVITE_PREFIX) && !/\s/.test(url) ? url : null;
+}
 
 /** Plain words for a failed bridge call; the bridge's own sentence wins when it sent one. */
 export function bridgeFailure(err: unknown): string {
@@ -23,7 +29,7 @@ export function bridgeFailure(err: unknown): string {
 /**
  * Bridge Discord channels to Matrix rooms (ROLE_MOD / ROLE_ADMIN, route-guarded). One Discord channel is linked to
  * one Matrix room; several links can be in force at once. The bridge bot has to be in the Discord server first,
- * which is what makes its channels appear in the list.
+ * which is what makes its channels appear in the list; the page offers Discord's own link for adding it.
  */
 @Component({
   selector: 'hug-discord-bridge',
@@ -39,6 +45,17 @@ export function bridgeFailure(err: unknown): string {
 
       @if (error()) { <p class="note error" role="alert" data-testid="db-error">{{ error() }}</p> }
       @if (note()) { <p class="note" role="status" data-testid="db-note">{{ note() }}</p> }
+
+      <h3 id="db-bot-heading">Add the bot to a Discord server</h3>
+      @if (invite()) {
+        <p>
+          <a [href]="invite()" target="_blank" rel="noopener noreferrer" data-testid="db-invite">Add the bridge bot to a Discord server</a>
+          (opens Discord). You need the Manage Server permission there. The bot asks only to see channels, read their
+          history and send messages. Come back and reload this page once it has joined.
+        </p>
+      } @else if (loaded() && !error()) {
+        <p data-testid="db-no-invite">The bridge bot has not signed in to Discord yet, so there is no link to add it.</p>
+      }
 
       <h3 id="db-add-heading">Link a channel</h3>
       @if (servers().length === 0 && loaded()) {
@@ -93,6 +110,7 @@ export class DiscordBridgeComponent implements OnInit {
 
   readonly servers = signal<Server[]>([]);
   readonly links = signal<Link[]>([]);
+  readonly invite = signal<string | null>(null);
   readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -103,10 +121,11 @@ export class DiscordBridgeComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     try {
       const [s, l] = await Promise.all([
-        firstValueFrom(this.http.get<{ servers: Server[] }>(`${BASE}/servers`)),
+        firstValueFrom(this.http.get<{ servers: Server[]; invite_url?: string | null }>(`${BASE}/servers`)),
         firstValueFrom(this.http.get<{ links: Link[] }>(`${BASE}/links`)),
       ]);
       this.servers.set(s.servers ?? []);
+      this.invite.set(safeInvite(s.invite_url));
       this.links.set(l.links ?? []);
     } catch (e) {
       this.error.set(bridgeFailure(e));
