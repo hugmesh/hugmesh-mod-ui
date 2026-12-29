@@ -10,7 +10,7 @@ const LINK = { discord_channel_id: '10', matrix_room_id: '!r:x.org', pinned: fal
 describe('DiscordBridgeComponent', () => {
   let http: HttpTestingController;
 
-  async function render(links: unknown[] = [], servers: unknown = SERVERS) {
+  async function render(links: unknown[] = [], servers: object = SERVERS) {
     await TestBed.configureTestingModule({
       imports: [DiscordBridgeComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
