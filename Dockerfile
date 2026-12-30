@@ -4,9 +4,7 @@
 # Deployed to the hugmesh-frontend namespace, fronted by the fe-gateway at
 # /mod. Casdoor MOD/ADMIN-role guarded by the host.
 # Angular CLI 22 requires Node >= 24.15.
-# The build stage runs on the builder's own processor: what it makes (a jar or static
-# files) is the same for every architecture. Only the final stage is per platform.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
