@@ -5,7 +5,11 @@ import { firstValueFrom } from 'rxjs';
 
 interface Channel { id: string; name: string }
 interface Server { id: string; name: string; channels: Channel[] }
-interface Link { discord_channel_id: string; matrix_room_id: string; pinned: boolean; channel: string | null; server: string | null }
+type RoomState = 'ok' | 'invite' | 'encrypted' | 'unreachable';
+interface Link {
+  discord_channel_id: string; matrix_room_id: string; pinned: boolean; channel: string | null; server: string | null;
+  room_state?: RoomState | null; bot_user?: string | null;
+}
 
 const BASE = '/bff/mod/discord-bridge';
 const INVITE_PREFIX = 'https://discord.com/oauth2/authorize?';
@@ -13,6 +17,24 @@ const INVITE_PREFIX = 'https://discord.com/oauth2/authorize?';
 /** The bridge's link for adding its bot to a server, kept only when it is Discord's own authorize page. */
 export function safeInvite(url: unknown): string | null {
   return typeof url === 'string' && url.startsWith(INVITE_PREFIX) && !/\s/.test(url) ? url : null;
+}
+
+/** The room id in what was typed: the id itself, or the address of the room's page in the chat. */
+export function roomIdFrom(text: string): string {
+  const typed = text.trim();
+  const m = /\/rooms\/([^/?#]+)/.exec(typed);
+  if (!m) return typed;
+  try { return decodeURIComponent(m[1]); } catch { return typed; }
+}
+
+/** What still keeps a bridge from working, in plain words; null when nothing does (or an older bridge does not say). */
+export function roomProblem(l: Link): string | null {
+  switch (l.room_state) {
+    case 'invite': return `Not working yet: invite ${l.bot_user ?? 'the bridge bot'} to this Matrix room. It joins by itself.`;
+    case 'encrypted': return 'Not working: this room is encrypted, so the bot cannot read it. Use a room without encryption.';
+    case 'unreachable': return 'The chat server did not answer. Reload this page in a moment.';
+    default: return null;
+  }
 }
 
 /** Plain words for a failed bridge call; the bridge's own sentence wins when it sent one. */
@@ -71,10 +93,10 @@ export function bridgeFailure(err: unknown): string {
               </optgroup>
             }
           </select>
-          <label for="db-room">Matrix room id</label>
+          <label for="db-room">Matrix room</label>
           <input id="db-room" name="room" [(ngModel)]="roomId" placeholder="!room:example.org" data-testid="db-room"
                  aria-describedby="db-room-help" autocomplete="off" />
-          <p class="help" id="db-room-help">The room's id, which starts with an exclamation mark (not its #alias).</p>
+          <p class="help" id="db-room-help">The address of the room's page in the chat (it contains /rooms/), or the room's id, which starts with an exclamation mark.</p>
           <button type="submit" data-testid="db-add" [disabled]="busy() || !channelId || !roomId.trim()">Bridge them</button>
         </form>
       }
@@ -88,6 +110,7 @@ export function bridgeFailure(err: unknown): string {
             <li [attr.data-testid]="'db-link-' + l.discord_channel_id">
               <span>{{ l.server ?? 'Discord' }} <strong>#{{ l.channel ?? l.discord_channel_id }}</strong>
                 ↔ <code>{{ l.matrix_room_id }}</code>@if (l.pinned) { <em> (set by the operator)</em> }</span>
+              @if (problem(l); as p) { <p class="problem" [attr.data-testid]="'db-problem-' + l.discord_channel_id">{{ p }}</p> }
               @if (!l.pinned) {
                 <button type="button" (click)="remove(l)" [disabled]="busy()" [attr.data-testid]="'db-remove-' + l.discord_channel_id">Stop bridging</button>
               }
@@ -102,6 +125,7 @@ export function bridgeFailure(err: unknown): string {
     .links { list-style: none; padding: 0; display: grid; gap: .5rem; }
     .links li { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
     .note.error { color: #b00020; }
+    .links .problem { margin: 0; flex-basis: 100%; order: 1; }
     .help { margin: 0; font-size: .85rem; }
   `],
 })
@@ -115,6 +139,7 @@ export class DiscordBridgeComponent implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly note = signal('');
+  readonly problem = roomProblem;
   channelId = '';
   roomId = '';
 
@@ -141,9 +166,10 @@ export class DiscordBridgeComponent implements OnInit {
     this.note.set('');
     try {
       const r = await firstValueFrom(this.http.post<{ links: Link[] }>(`${BASE}/links`,
-        { discordChannelId: this.channelId, matrixRoomId: this.roomId.trim() }));
+        { discordChannelId: this.channelId, matrixRoomId: roomIdFrom(this.roomId) }));
       this.links.set(r.links ?? []);
-      this.note.set('Bridged.');
+      const added = r.links?.find((l) => l.discord_channel_id === this.channelId);
+      this.note.set(added && roomProblem(added) ? 'Bridge saved. One more step is needed, see below.' : 'Bridged.');
       this.channelId = '';
       this.roomId = '';
     } catch (e) {
