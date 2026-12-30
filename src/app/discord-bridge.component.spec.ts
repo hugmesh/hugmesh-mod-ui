@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DiscordBridgeComponent, bridgeFailure, safeInvite } from './discord-bridge.component';
+import { DiscordBridgeComponent, bridgeFailure, roomIdFrom, safeInvite } from './discord-bridge.component';
 
 const SERVERS = { servers: [{ id: '1', name: 'Cafe', channels: [{ id: '10', name: 'general' }] }] };
 const INVITE = 'https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=68608';
@@ -27,6 +27,29 @@ describe('DiscordBridgeComponent', () => {
   }
 
   afterEach(() => { http.verify(); TestBed.resetTestingModule(); });
+
+  it('says what still keeps a bridge from working', async () => {
+    const f = await render([
+      { ...LINK, room_state: 'invite', bot_user: '@discordbridge:example.org' },
+      { ...LINK, discord_channel_id: '11', room_state: 'encrypted' },
+      { ...LINK, discord_channel_id: '12', room_state: 'ok' },
+      { ...LINK, discord_channel_id: '13' },
+    ]);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const said = Array.from(el.querySelectorAll('.problem')).map((p) => p.textContent ?? '');
+    expect(said.length).toBe(2);
+    expect(said[0]).toContain('invite @discordbridge:example.org');
+    expect(said[1]).toContain('encrypted');
+  });
+
+  it('takes a room id out of a pasted chat address', () => {
+    for (const x of ['!r:x.org', ' !r:x.org ', 'https://x.org/matrix/rooms/!r:x.org', 'https://x.org/matrix/rooms/!r%3Ax.org/settings?a=1#b']) {
+      expect(roomIdFrom(x)).toBe('!r:x.org');
+    }
+    expect(roomIdFrom('#general:x.org')).toBe('#general:x.org');
+    expect(roomIdFrom('https://x.org/rooms/%E0')).toBe('https://x.org/rooms/%E0');
+  });
 
   it('lists the servers channels and the bridges in force', async () => {
     const f = await render([LINK]);
