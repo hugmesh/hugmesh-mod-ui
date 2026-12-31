@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -10,8 +10,6 @@ interface Link {
   discord_channel_id: string; matrix_room_id: string; pinned: boolean; channel: string | null; server: string | null;
   room_state?: RoomState | null; bot_user?: string | null;
 }
-
-export interface Room { id: string; name: string; alias?: string | null; joined?: boolean }
 
 const BASE = '/bff/mod/discord-bridge';
 const INVITE_PREFIX = 'https://discord.com/oauth2/authorize?';
@@ -27,30 +25,6 @@ export function roomIdFrom(text: string): string {
   const m = /\/rooms\/([^/?#]+)/.exec(typed);
   if (!m) return typed;
   try { return decodeURIComponent(m[1]); } catch { return typed; }
-}
-
-/** The same name written two ways: "book-club", "📚 Book Club" and "Book_Club" are one name here. */
-function plainName(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-}
-
-/**
- * The room with the channel's name, for each channel that has none yet: channel id -> room id. A room counts by its
- * name or by its address. When two channels or two rooms share a name nothing is suggested: a person has to decide.
- */
-export function matchesByName(channels: Channel[], rooms: Room[], links: Link[]): Record<string, string> {
-  const linked = new Set(links.map((l) => l.discord_channel_id));
-  const taken = new Set(links.map((l) => l.matrix_room_id));
-  const out: Record<string, string> = {};
-  for (const c of channels) {
-    const name = plainName(c.name);
-    if (!name || linked.has(c.id) || channels.some((o) => o.id !== c.id && plainName(o.name) === name)) continue;
-    const same = rooms.filter((r) => [r.name, /^#([^:]*)/.exec(r.alias ?? '')?.[1] ?? ''].some((n) => plainName(n) === name));
-    if (same.length === 1 && !taken.has(same[0].id)) out[c.id] = same[0].id;
-  }
-  // One room can answer to two channels: once by its name and once by its address.
-  const picked = Object.values(out);
-  return Object.fromEntries(Object.entries(out).filter(([, r]) => picked.filter((x) => x === r).length === 1));
 }
 
 /** What still keeps a bridge from working, in plain words; null when nothing does (or an older bridge does not say). */
@@ -74,64 +48,110 @@ export function bridgeFailure(err: unknown): string {
   return 'That did not work. Try again.';
 }
 
-/** The choice in the room list for a room that is not in it. */
-const OTHER = 'other';
-
 /**
- * Bridge Discord channels to Matrix rooms (ROLE_MOD / ROLE_ADMIN, route-guarded): one row per channel with the room
- * it goes to. Rooms with a channel's name are offered, never linked without a person asking for it, because a
- * bridge shows each side's messages to the other. Nothing changes until "Save".
+ * Bridge Discord channels to Matrix rooms (ROLE_MOD / ROLE_ADMIN, route-guarded). One Discord channel is linked to
+ * one Matrix room; several links can be in force at once. The bridge bot has to be in the Discord server first,
+ * which is what makes its channels appear in the list; the page offers Discord's own link for adding it.
  */
 @Component({
   selector: 'hug-discord-bridge',
   standalone: true,
   imports: [FormsModule],
-  templateUrl: './discord-bridge.component.html',
-  styleUrl: './discord-bridge.component.scss',
+  template: `
+    <section class="hug-discord-bridge" data-testid="discord-bridge-view" aria-labelledby="db-heading">
+      <h2 id="db-heading">Discord bridges</h2>
+      <p class="intro">
+        Link a Discord channel to a Matrix room and their messages flow both ways. Add the bridge bot to the Discord
+        server first; its text channels then show up below. A channel can be linked to one room.
+      </p>
+
+      @if (error()) { <p class="note error" role="alert" data-testid="db-error">{{ error() }}</p> }
+      @if (note()) { <p class="note" role="status" data-testid="db-note">{{ note() }}</p> }
+
+      <h3 id="db-bot-heading">Add the bot to a Discord server</h3>
+      @if (invite()) {
+        <p>
+          <a [href]="invite()" target="_blank" rel="noopener noreferrer" data-testid="db-invite">Add the bridge bot to a Discord server</a>
+          (opens Discord). You need the Manage Server permission there. The bot asks only to see channels, read their
+          history and send messages. Come back and reload this page once it has joined.
+        </p>
+      } @else if (loaded() && !error()) {
+        <p data-testid="db-no-invite">The bridge bot has not signed in to Discord yet, so there is no link to add it.</p>
+      }
+
+      <h3 id="db-add-heading">Link a channel</h3>
+      @if (servers().length === 0 && loaded()) {
+        <p data-testid="db-no-servers">The bot has not joined any Discord server yet.</p>
+      } @else {
+        <form (ngSubmit)="add()" aria-labelledby="db-add-heading">
+          <label for="db-channel">Discord channel</label>
+          <select id="db-channel" name="channel" [(ngModel)]="channelId" data-testid="db-channel">
+            <option value="">Pick a channel</option>
+            @for (s of servers(); track s.id) {
+              <optgroup [label]="s.name">
+                @for (c of s.channels; track c.id) { <option [value]="c.id">#{{ c.name }}</option> }
+              </optgroup>
+            }
+          </select>
+          <label for="db-room">Matrix room</label>
+          <input id="db-room" name="room" [(ngModel)]="roomId" placeholder="!room:example.org" data-testid="db-room"
+                 aria-describedby="db-room-help" autocomplete="off" />
+          <p class="help" id="db-room-help">The address of the room's page in the chat (it contains /rooms/), or the room's id, which starts with an exclamation mark.</p>
+          <button type="submit" data-testid="db-add" [disabled]="busy() || !channelId || !roomId.trim()">Bridge them</button>
+        </form>
+      }
+
+      <h3 id="db-links-heading">Bridges in force</h3>
+      @if (links().length === 0) {
+        <p data-testid="db-no-links">Nothing is bridged yet.</p>
+      } @else {
+        <ul class="links" aria-labelledby="db-links-heading">
+          @for (l of links(); track l.discord_channel_id) {
+            <li [attr.data-testid]="'db-link-' + l.discord_channel_id">
+              <span>{{ l.server ?? 'Discord' }} <strong>#{{ l.channel ?? l.discord_channel_id }}</strong>
+                ↔ <code>{{ l.matrix_room_id }}</code>@if (l.pinned) { <em> (set by the operator)</em> }</span>
+              @if (problem(l); as p) { <p class="problem" [attr.data-testid]="'db-problem-' + l.discord_channel_id">{{ p }}</p> }
+              @if (!l.pinned) {
+                <button type="button" (click)="remove(l)" [disabled]="busy()" [attr.data-testid]="'db-remove-' + l.discord_channel_id">Stop bridging</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  `,
+  styles: [`
+    form { display: grid; gap: .4rem; max-width: 34rem; }
+    .links { list-style: none; padding: 0; display: grid; gap: .5rem; }
+    .links li { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+    .note.error { color: #b00020; }
+    .links .problem { margin: 0; flex-basis: 100%; order: 1; }
+    .help { margin: 0; font-size: .85rem; }
+  `],
 })
 export class DiscordBridgeComponent implements OnInit {
   private readonly http = inject(HttpClient);
 
   readonly servers = signal<Server[]>([]);
-  readonly rooms = signal<Room[]>([]);
-  readonly roomsKnown = signal(true);
   readonly links = signal<Link[]>([]);
   readonly invite = signal<string | null>(null);
   readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly note = signal('');
-  /** What a person chose and has not saved: channel id -> room id, '' for none, OTHER for a typed room. */
-  readonly chosen = signal<Record<string, string>>({});
-  readonly typed = signal<Record<string, string>>({});
-  readonly refused = signal<Record<string, string>>({});
   readonly problem = roomProblem;
-  readonly OTHER = OTHER;
-
-  readonly channels = computed(() => this.servers().flatMap((s) => s.channels));
-  readonly byChannel = computed(() => new Map(this.links().map((l) => [l.discord_channel_id, l])));
-  readonly matches = computed(() => matchesByName(this.channels(), this.rooms(), this.links()));
-  /** Matches that are not picked yet. */
-  readonly open = computed(() => Object.keys(this.matches()).filter((c) => !this.value(c)));
-  readonly changes = computed(() => this.channels().filter((c) => this.changed(c.id)));
-  /** Bridges whose channel the bot no longer sees: they have no row, and can still be stopped. */
-  readonly orphans = computed(() => {
-    const seen = new Set(this.channels().map((c) => c.id));
-    return this.links().filter((l) => !seen.has(l.discord_channel_id));
-  });
+  channelId = '';
+  roomId = '';
 
   async ngOnInit(): Promise<void> {
     try {
-      const [s, l, r] = await Promise.all([
+      const [s, l] = await Promise.all([
         firstValueFrom(this.http.get<{ servers: Server[]; invite_url?: string | null }>(`${BASE}/servers`)),
         firstValueFrom(this.http.get<{ links: Link[] }>(`${BASE}/links`)),
-        firstValueFrom(this.http.get<{ rooms: Room[] }>(`${BASE}/rooms`)).catch(() => null), // still usable without it
       ]);
       this.servers.set(s.servers ?? []);
       this.invite.set(safeInvite(s.invite_url));
       this.links.set(l.links ?? []);
-      this.roomsKnown.set(!!r);
-      this.rooms.set(r?.rooms ?? []);
     } catch (e) {
       this.error.set(bridgeFailure(e));
     } finally {
@@ -139,85 +159,21 @@ export class DiscordBridgeComponent implements OnInit {
     }
   }
 
-  /** The room a channel has now, or the one chosen for it. */
-  value(channelId: string): string {
-    return this.chosen()[channelId] ?? this.byChannel().get(channelId)?.matrix_room_id ?? '';
-  }
-
-  /** The room id a row stands for, with a typed room read out of its text. */
-  private target(channelId: string): string {
-    const v = this.value(channelId);
-    return v === OTHER ? roomIdFrom(this.typed()[channelId] ?? '') : v;
-  }
-
-  changed(channelId: string): boolean {
-    if (this.value(channelId) === OTHER && !this.target(channelId)) return false; // nothing typed yet
-    return (this.byChannel().get(channelId)?.matrix_room_id ?? '') !== this.target(channelId);
-  }
-
-  choose(channelId: string, room: string): void {
-    this.chosen.update((c) => ({ ...c, [channelId]: room }));
-    this.refused.update((r) => ({ ...r, [channelId]: '' }));
-    this.note.set('');
-  }
-
-  type(channelId: string, text: string): void {
-    this.typed.update((t) => ({ ...t, [channelId]: text }));
-  }
-
-  pickMatches(): void {
-    for (const c of this.open()) this.choose(c, this.matches()[c]);
-  }
-
-  /** Another row has this room, so it cannot be picked here. */
-  takenElsewhere(roomId: string, channelId: string): boolean {
-    return this.channels().some((c) => c.id !== channelId && this.value(c.id) === roomId)
-      || this.orphans().some((l) => l.matrix_room_id === roomId);
-  }
-
-  roomName(id: string): string {
-    const r = this.rooms().find((x) => x.id === id);
-    return r ? this.label(r) : id;
-  }
-
-  /** The room's name, with its address when another room has the same name. */
-  label(r: Room): string {
-    return this.rooms().filter((x) => x.name === r.name).length > 1 ? `${r.name} (${r.alias ?? r.id})` : r.name;
-  }
-
-  async save(): Promise<void> {
-    if (this.busy()) return;
-    const todo = this.changes().map((c) => ({ channel: c, room: this.target(c.id) }));
-    this.refused.set({});
+  async add(): Promise<void> {
+    if (this.busy() || !this.channelId || !this.roomId.trim()) return;
+    this.busy.set(true);
     this.error.set('');
     this.note.set('');
-    if (!todo.length) return;
-    this.busy.set(true);
-    const failed: Record<string, string> = {};
-    const attempt = async (id: string, work: () => Promise<{ links: Link[] }>) => {
-      try { this.links.set((await work()).links ?? []); return true; } catch (e) { failed[id] = bridgeFailure(e); return false; }
-    };
-    const stop = (id: string) => attempt(id, () => firstValueFrom(this.http.delete<{ links: Link[] }>(`${BASE}/links/${id}`)));
     try {
-      // First free what is given up, or what another row takes over (two channels that swap rooms).
-      const wanted = new Set(todo.map((t) => t.room));
-      for (const t of todo) {
-        const now = this.byChannel().get(t.channel.id)?.matrix_room_id;
-        if (now && (!t.room || wanted.has(now))) await stop(t.channel.id);
-      }
-      for (const t of todo) {
-        if (!t.room || failed[t.channel.id]) continue;
-        await attempt(t.channel.id, () => firstValueFrom(
-          this.http.put<{ links: Link[] }>(`${BASE}/links/${t.channel.id}`, { matrixRoomId: t.room })));
-      }
-      // What was saved is no longer a choice; what failed stays picked, with its reason in the row.
-      const done = todo.filter((t) => !failed[t.channel.id]).map((t) => t.channel.id);
-      this.chosen.update((c) => Object.fromEntries(Object.entries(c).filter(([id]) => !done.includes(id))));
-      this.refused.set(failed);
-      const bad = todo.length - done.length;
-      if (bad) this.error.set(`${bad} of ${todo.length} changes could not be saved. The reason is next to each channel.`);
-      else if (this.links().some((l) => done.includes(l.discord_channel_id) && roomProblem(l))) this.note.set('Saved. One more step is needed, see below.');
-      else this.note.set('Saved.');
+      const r = await firstValueFrom(this.http.post<{ links: Link[] }>(`${BASE}/links`,
+        { discordChannelId: this.channelId, matrixRoomId: roomIdFrom(this.roomId) }));
+      this.links.set(r.links ?? []);
+      const added = r.links?.find((l) => l.discord_channel_id === this.channelId);
+      this.note.set(added && roomProblem(added) ? 'Bridge saved. One more step is needed, see below.' : 'Bridged.');
+      this.channelId = '';
+      this.roomId = '';
+    } catch (e) {
+      this.error.set(bridgeFailure(e));
     } finally {
       this.busy.set(false);
     }
