@@ -31,11 +31,6 @@
     margin-block: 0.5rem;
   }
 
-  // On a narrow screen the table scrolls sideways instead of breaking words.
-  .fp-table-wrap {
-    overflow-x: auto;
-  }
-
   // Per-row actions wrap so the confirm/dismiss controls + their help spans lay
   // out cleanly together.
   .fp-row-actions {
@@ -91,24 +86,6 @@
       text-align: left;
       padding: 0.5rem;
       border-bottom: 1px solid var(--hug-border);
-      // The help text in the actions column would otherwise squeeze the others
-      // until "ID" and "Status" break in the middle of the word.
-      overflow-wrap: normal;
-    }
-
-    th,
-    time {
-      white-space: nowrap;
-    }
-
-    // Subjects are long ids: these may break, but not below a readable width.
-    td:nth-child(3) {
-      min-width: 12rem;
-      overflow-wrap: anywhere;
-    }
-
-    .fp-row-actions {
-      min-width: 14rem;
     }
   }
 }
