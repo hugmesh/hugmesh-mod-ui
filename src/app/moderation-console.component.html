@@ -26,6 +26,7 @@
     </span>
   </form>
 
+  <div class="mc-table-wrap" role="region" aria-labelledby="mc-queue-heading" tabindex="0">
   <table data-testid="mc-queue" aria-labelledby="mc-queue-heading">
     <caption class="sr">Federation moderation queue: requester, kind, target, status, with a refer-to-admin action</caption>
     <thead>
@@ -51,8 +52,8 @@
       >
         <td>{{ r.requester }}</td>
         <td>{{ r.kind }}</td>
-        <td>{{ r.target }}</td>
-        <td>{{ r.reason }}</td>
+        <td class="mc-long">{{ r.target }}</td>
+        <td class="mc-long">{{ r.reason }}</td>
         <td>{{ r.status }}</td>
         <td class="mc-row-actions">
           <!-- WIRED: refer/escalate up to an admin (the only mod removal path). -->
@@ -119,6 +120,7 @@
       </tr>
     </tbody>
   </table>
+  </div>
 
   <span
     *ngIf="decideError()"
@@ -520,6 +522,7 @@
     </span>
   </form>
 
+  <div class="mc-table-wrap" role="region" aria-labelledby="mc-audit-heading" tabindex="0">
   <table data-testid="mc-audit" aria-labelledby="mc-audit-heading">
     <caption class="sr">Local moderator-action audit trail: who did what, on which platform, to whom, with the external result</caption>
     <thead>
@@ -534,11 +537,11 @@
     </thead>
     <tbody>
       <tr *ngFor="let a of auditRows()" [attr.data-audit-id]="a.id">
-        <td>{{ a.ts }}</td>
+        <td><time [attr.datetime]="a.ts" [attr.title]="a.ts">{{ a.ts | date: 'yyyy-MM-dd HH:mm' }}</time></td>
         <td>{{ a.actor }}</td>
         <td>{{ a.action }}</td>
         <td>{{ a.platform }}</td>
-        <td>{{ a.target }}</td>
+        <td class="mc-long">{{ a.target }}</td>
         <td>{{ a.result }}</td>
       </tr>
       <tr *ngIf="auditRows().length === 0">
@@ -546,4 +549,5 @@
       </tr>
     </tbody>
   </table>
+  </div>
 </section>
