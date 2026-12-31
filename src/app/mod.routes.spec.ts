@@ -32,7 +32,7 @@ describe('MOD_ROUTES (exposed ./routes federation contract)', () => {
   });
 
   it('exposes exactly the three moderator views the host expects', () => {
-    expect(MOD_ROUTES.map((r) => r.path)).toEqual(['', 'console', 'findings', 'discord-bridge']);
+    expect(MOD_ROUTES.map((r) => r.path)).toEqual(['', 'console', 'findings', 'discord-bridge', 'discord-people']);
   });
 
   it('declares every route with either a component or children (no dead routes)', () => {
