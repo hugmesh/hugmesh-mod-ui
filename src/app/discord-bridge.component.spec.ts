@@ -1,28 +1,46 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DiscordBridgeComponent, bridgeFailure, roomIdFrom, safeInvite } from './discord-bridge.component';
+import { DiscordBridgeComponent, bridgeFailure, matchesByName, roomIdFrom, safeInvite } from './discord-bridge.component';
 
-const SERVERS = { servers: [{ id: '1', name: 'Cafe', channels: [{ id: '10', name: 'general' }] }] };
+const SERVERS = { servers: [{ id: '1', name: 'Cafe', channels: [{ id: '10', name: 'general' }, { id: '11', name: 'art-corner' }, { id: '12', name: 'staff' }] }] };
+const ROOMS = [{ id: '!art:x.org', name: 'Art Corner' }, { id: '!g:x.org', name: 'General' }, { id: '!z:x.org', name: 'Zoo' }];
 const INVITE = 'https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=68608';
 const LINK = { discord_channel_id: '10', matrix_room_id: '!r:x.org', pinned: false, channel: 'general', server: 'Cafe' };
 
 describe('DiscordBridgeComponent', () => {
   let http: HttpTestingController;
+  let f: ComponentFixture<DiscordBridgeComponent>;
 
-  async function render(links: unknown[] = [], servers: object = SERVERS) {
-    await TestBed.configureTestingModule({
-      imports: [DiscordBridgeComponent],
-    }).compileComponents();
+  const el = () => f.nativeElement as HTMLElement;
+  const q = (id: string) => el().querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+  const about = (c: string) => q('db-about-' + c)!.textContent!.trim();
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r)); f.detectChanges(); }
+    await f.whenStable();
+  };
+  const pick = async (c: string, room: string) => {
+    const s = q('db-room-' + c) as HTMLSelectElement;
+    s.value = room; s.dispatchEvent(new Event('change')); await settle();
+  };
+  const save = async () => { q('db-save')!.click(); await settle(); };
+  const answer = async (method: string, channel: string, links: unknown[]) => {
+    const req = http.expectOne({ method, url: '/bff/mod/discord-bridge/links/' + channel });
+    req.flush({ links }); await settle();
+    return req.request.body;
+  };
+  const link = (channel: string, room: string, more = {}) => ({ ...LINK, discord_channel_id: channel, matrix_room_id: room, ...more });
+
+  async function render(links: unknown[] = [], servers: object = SERVERS, rooms: unknown[] | null = ROOMS) {
+    await TestBed.configureTestingModule({ imports: [DiscordBridgeComponent] }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    const f = TestBed.createComponent(DiscordBridgeComponent);
+    f = TestBed.createComponent(DiscordBridgeComponent);
     f.detectChanges();
     http.expectOne('/bff/mod/discord-bridge/servers').flush(servers);
     http.expectOne('/bff/mod/discord-bridge/links').flush({ links });
-    await f.whenStable();
-    await new Promise((r) => setTimeout(r));
-    f.detectChanges();
-    return f;
+    const r = http.expectOne('/bff/mod/discord-bridge/rooms');
+    if (rooms) r.flush({ rooms }); else r.flush({ error: 'x' }, { status: 502, statusText: 'Bad Gateway' });
+    await settle();
   }
 
   // Jasmine shuffles the order, so a test that never renders can be the first one to run.
@@ -31,86 +49,113 @@ describe('DiscordBridgeComponent', () => {
   });
   afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.resetTestingModule(); });
 
-  it('says what still keeps a bridge from working', async () => {
-    const f = await render([
-      { ...LINK, room_state: 'invite', bot_user: '@discordbridge:example.org' },
-      { ...LINK, discord_channel_id: '11', room_state: 'encrypted' },
-      { ...LINK, discord_channel_id: '12', room_state: 'ok' },
-      { ...LINK, discord_channel_id: '13' },
-    ]);
-    f.detectChanges();
-    const el = f.nativeElement as HTMLElement;
-    const said = Array.from(el.querySelectorAll('.problem')).map((p) => p.textContent ?? '');
-    expect(said.length).toBe(2);
-    expect(said[0]).toContain('invite @discordbridge:example.org');
-    expect(said[1]).toContain('encrypted');
+  it('offers rooms with the same name, and links them only when asked to and saved', async () => {
+    await render();
+    expect(about('10')).toBe('Same name: General');
+    expect(about('12')).toBe('');
+    expect((q('db-save') as HTMLButtonElement).disabled).toBeTrue();
+    q('db-pick-matches')!.click(); await settle();
+    expect(q('db-matches')).toBeNull();
+    expect(q('db-save')!.textContent).toContain('Save 2 changes');
+    await save();
+    expect(await answer('PUT', '10', [link('10', '!g:x.org')])).toEqual({ matrixRoomId: '!g:x.org' });
+    expect(await answer('PUT', '11', [link('10', '!g:x.org'), link('11', '!art:x.org', { room_state: 'ok' })])).toEqual({ matrixRoomId: '!art:x.org' });
+    expect(q('db-note')!.textContent).toContain('Saved.');
+    expect(about('11')).toBe('Linked');
+    expect((q('db-room-10') as HTMLSelectElement).value).toBe('!g:x.org');
   });
 
+  it('moves a channel to another room, and unlinks one', async () => {
+    await render([link('10', '!g:x.org'), link('12', '!z:x.org')]);
+    await pick('12', ''); await pick('10', '!z:x.org');
+    await save();
+    await answer('DELETE', '12', [link('10', '!g:x.org')]);
+    expect(await answer('PUT', '10', [link('10', '!z:x.org')])).toEqual({ matrixRoomId: '!z:x.org' });
+    expect(about('10')).toBe('Linked');
+    expect(about('12')).toBe('');
+  });
+
+  it('keeps what was refused picked, with the reason beside it', async () => {
+    await render();
+    await pick('10', '!z:x.org'); await save();
+    http.expectOne({ method: 'PUT', url: '/bff/mod/discord-bridge/links/10' })
+      .flush({ error: 'that Matrix room is already bridged to another channel' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(about('10')).toContain('already bridged to another channel');
+    expect(q('db-error')!.textContent).toContain('1 of 1');
+    expect((q('db-room-10') as HTMLSelectElement).value).toBe('!z:x.org');
+  });
+
+  it('does not offer one room to two channels', async () => {
+    await render([link('10', '!g:x.org')]);
+    const other = Array.from((q('db-room-12') as HTMLSelectElement).options).find((o) => o.value === '!g:x.org')!;
+    expect(other.disabled).toBeTrue();
+  });
+
+  it('takes the address of a room that is not listed', async () => {
+    await render([link('10', '!g:x.org')]);
+    await pick('10', 'other');
+    expect((q('db-save') as HTMLButtonElement).disabled).withContext('nothing typed must not unlink').toBeTrue();
+    const t = q('db-typed-10') as HTMLInputElement;
+    t.value = 'https://x.org/social/matrix/rooms/!p%3Ax.org'; t.dispatchEvent(new Event('input')); await settle();
+    await save();
+    expect(await answer('PUT', '10', [link('10', '!p:x.org', { room_state: 'invite', bot_user: '@discordbridge:x.org' })])).toEqual({ matrixRoomId: '!p:x.org' });
+    expect(q('db-note')!.textContent).toContain('One more step');
+    expect(about('10')).toContain('invite @discordbridge:x.org');
+    expect((q('db-room-10') as HTMLSelectElement).value).toBe('!p:x.org');
+  });
+
+  it('stays usable when the rooms cannot be listed', async () => {
+    await render([link('10', '!g:x.org')], SERVERS, null);
+    expect(q('db-no-rooms')).not.toBeNull();
+    expect((q('db-room-10') as HTMLSelectElement).value).toBe('!g:x.org');
+  });
+
+  it('leaves a bridge the operator set alone, and can stop one whose channel is gone', async () => {
+    await render([link('10', '!g:x.org', { pinned: true }), link('77', '!z:x.org')]);
+    expect((q('db-room-10') as HTMLSelectElement).disabled).toBeTrue();
+    q('db-remove-77')!.click();
+    await answer('DELETE', '77', [link('10', '!g:x.org', { pinned: true })]);
+    expect(q('db-link-77')).toBeNull();
+  });
+
+  it("offers Discord's link for adding the bot, or says why there is none", async () => {
+    await render([], { ...SERVERS, invite_url: INVITE });
+    const a = q('db-invite') as HTMLAnchorElement;
+    expect(a.getAttribute('href')).toBe(INVITE);
+    expect(a.target).toBe('_blank');
+    expect(a.rel).toContain('noopener');
+    f.componentInstance.invite.set(null); f.detectChanges();
+    expect(q('db-no-invite')).not.toBeNull();
+  });
+});
+
+describe('matchesByName', () => {
+  const ch = (...names: string[]) => names.map((name, i) => ({ id: String(i), name }));
+  const room = (id: string, name: string, alias?: string) => ({ id, name, alias });
+
+  it('sees through case, separators and emoji, and reads a room address', () => {
+    expect(matchesByName(ch('📚-book-club', 'über_uns', 'news'), [room('!b', 'Book Club'), room('!u', 'Über uns'), room('!n', 'The paper', '#news:x.org')], []))
+      .toEqual({ 0: '!b', 1: '!u', 2: '!n' });
+  });
+
+  it('suggests nothing when a name is not unique, is only signs, or is already in use', () => {
+    expect(matchesByName(ch('general'), [room('!a', 'General'), room('!b', 'general')], [])).toEqual({});
+    expect(matchesByName(ch('general', 'General'), [room('!a', 'General')], [])).toEqual({});
+    expect(matchesByName(ch('news', 'paper'), [room('!a', 'Paper', '#news:x')], [])).toEqual({});
+    expect(matchesByName(ch('🎉'), [room('!a', '🎉')], [])).toEqual({});
+    expect(matchesByName(ch('general', 'x'), [room('!a', 'General')], [{ ...LINK, discord_channel_id: '1', matrix_room_id: '!a' }])).toEqual({});
+    expect(matchesByName(ch('general'), [room('!a', 'General')], [{ ...LINK, discord_channel_id: '0', matrix_room_id: '!z' }])).toEqual({});
+  });
+});
+
+describe('roomIdFrom', () => {
   it('takes a room id out of a pasted chat address', () => {
     for (const x of ['!r:x.org', ' !r:x.org ', 'https://x.org/matrix/rooms/!r:x.org', 'https://x.org/matrix/rooms/!r%3Ax.org/settings?a=1#b']) {
       expect(roomIdFrom(x)).toBe('!r:x.org');
     }
     expect(roomIdFrom('#general:x.org')).toBe('#general:x.org');
     expect(roomIdFrom('https://x.org/rooms/%E0')).toBe('https://x.org/rooms/%E0');
-  });
-
-  it('lists the servers channels and the bridges in force', async () => {
-    const f = await render([LINK]);
-    const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="db-link-10"]')!.textContent).toContain('!r:x.org');
-    expect(el.querySelectorAll('option').length).toBe(2);
-  });
-
-  it("offers Discord's link for adding the bot, opened in a new tab", async () => {
-    const f = await render([], { ...SERVERS, invite_url: INVITE });
-    const a = (f.nativeElement as HTMLElement).querySelector('[data-testid="db-invite"]') as HTMLAnchorElement;
-    expect(a.getAttribute('href')).toBe(INVITE);
-    expect(a.target).toBe('_blank');
-    expect(a.rel).toContain('noopener');
-  });
-
-  it('says so when the bot has not signed in yet, and still lists the servers', async () => {
-    const f = await render([], { ...SERVERS, invite_url: null });
-    const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="db-invite"]')).toBeNull();
-    expect(el.querySelector('[data-testid="db-no-invite"]')).not.toBeNull();
-    expect(el.querySelectorAll('option').length).toBe(2);
-  });
-
-  it('bridges a channel to a room and shows the new list', async () => {
-    const f = await render();
-    f.componentInstance.channelId = '10';
-    f.componentInstance.roomId = ' !r:x.org ';
-    const done = f.componentInstance.add();
-    const req = http.expectOne('/bff/mod/discord-bridge/links');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ discordChannelId: '10', matrixRoomId: '!r:x.org' });
-    req.flush({ links: [LINK] });
-    await done;
-    expect(f.componentInstance.links().length).toBe(1);
-    expect(f.componentInstance.note()).toBe('Bridged.');
-  });
-
-  it('says what the bridge said when it refuses', async () => {
-    const f = await render();
-    f.componentInstance.channelId = '10';
-    f.componentInstance.roomId = '!r:x.org';
-    const done = f.componentInstance.add();
-    http.expectOne('/bff/mod/discord-bridge/links').flush({ error: 'that channel is already linked' }, { status: 409, statusText: 'Conflict' });
-    await done;
-    expect(f.componentInstance.error()).toBe('That channel is already linked.');
-  });
-
-  it('stops a bridge, and offers no stop for one the operator pinned', async () => {
-    const f = await render([LINK, { ...LINK, discord_channel_id: '11', pinned: true }]);
-    const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="db-remove-11"]')).toBeNull();
-    const done = f.componentInstance.remove(LINK as never);
-    const req = http.expectOne('/bff/mod/discord-bridge/links/10');
-    expect(req.request.method).toBe('DELETE');
-    req.flush({ links: [] });
-    await done;
-    expect(f.componentInstance.links().length).toBe(0);
   });
 });
 
