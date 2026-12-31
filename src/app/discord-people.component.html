@@ -42,7 +42,8 @@
       @for (p of people(); track p.id) {
         <li [attr.data-testid]="'dp-person-' + p.id">
           <div class="line">
-            <span class="who"><strong>{{ p.name }}</strong> <span class="help">{{ p.username }}</span></span>
+            <span class="who"><strong>{{ p.name }}</strong> <span class="help">{{ p.username }}</span>
+              @if (accounts()[p.id]; as here) { <span class="help" [attr.data-testid]="'dp-account-' + p.id">· here: {{ here }}</span> }</span>
             <span class="about">{{ namesOf(p) }}</span>
             @if (v.can_roles) {
               <button type="button" [attr.aria-expanded]="openId() === p.id" [attr.aria-label]="'Change the roles of ' + p.name" (click)="toggle(p.id)">
