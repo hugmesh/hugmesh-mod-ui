@@ -96,7 +96,7 @@
     <p>
       <a [href]="invite()" target="_blank" rel="noopener noreferrer" data-testid="db-invite">Add the bridge bot to a Discord server</a>
       (opens Discord). You need the Manage Server permission there. The bot asks only to see channels, read their
-      history and send messages. Reload this page once it has joined, and its channels show up above.
+      history, send messages and attach files. Reload this page once it has joined, and its channels show up above.
     </p>
   } @else if (loaded() && !error()) {
     <p data-testid="db-no-invite">The bridge bot has not signed in to Discord yet, so there is no link to add it.</p>
