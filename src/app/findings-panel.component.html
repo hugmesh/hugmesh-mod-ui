@@ -30,6 +30,7 @@
     </span>
   </form>
 
+  <div class="fp-table-wrap" role="region" aria-labelledby="fp-queue-heading" tabindex="0">
   <table data-testid="fp-queue" aria-labelledby="fp-queue-heading">
     <caption class="sr">Automated system-finding queue: id, surface, subject, status, created, reviewer, with confirm/dismiss resolve actions</caption>
     <thead>
@@ -49,7 +50,7 @@
         <td>{{ f.surface }}</td>
         <td>{{ f.subject }}</td>
         <td>{{ f.status }}</td>
-        <td>{{ f.ts }}</td>
+        <td><time [attr.datetime]="f.ts" [attr.title]="f.ts">{{ f.ts | date: 'yyyy-MM-dd HH:mm' }}</time></td>
         <td>{{ f.reviewer || '—' }}</td>
         <td class="fp-row-actions">
           <!-- WIRED: confirm (actioned=true) — the mod took action. -->
@@ -88,6 +89,7 @@
       </tr>
     </tbody>
   </table>
+  </div>
 
   <span
     *ngIf="resolveNote()"
