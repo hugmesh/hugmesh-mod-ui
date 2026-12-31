@@ -20,12 +20,6 @@
         <button type="button" (click)="pickMatches()" [disabled]="busy()" data-testid="db-pick-matches">Pick {{ open().length === 1 ? 'it' : 'them all' }}</button>
       </p>
     }
-    @if (roomless().length) {
-      <p class="matches" data-testid="db-roomless">
-        {{ roomless().length === 1 ? '1 channel has no room with its name.' : roomless().length + ' channels have no room with their name.' }}
-        <button type="button" (click)="pickNew()" [disabled]="busy()" data-testid="db-pick-new">Pick a new room for {{ roomless().length === 1 ? 'it' : 'each' }}</button>
-      </p>
-    }
     <form (ngSubmit)="save()" aria-labelledby="db-rooms-heading">
       @for (s of servers(); track s.id) {
         <fieldset>
@@ -45,7 +39,6 @@
                     <option [value]="r.id" [disabled]="takenElsewhere(r.id, c.id)">{{ label(r) }}{{ takenElsewhere(r.id, c.id) ? ' (has a channel)' : '' }}</option>
                   }
                 }
-                <option [value]="NEW">New room “{{ c.name }}”</option>
                 <option [value]="OTHER">Another room…</option>
               </select>
               @if (value(c.id) === OTHER) {
@@ -66,9 +59,6 @@
         </fieldset>
       }
       <p class="help">"Another room" takes the address of the room's page in the chat (it contains /rooms/), or the room's id. Private rooms are listed once the bot is in them.</p>
-      @if (making()) {
-        <p class="problem" data-testid="db-new-open">New rooms are open: every member of this mesh can find them, join them and read what the Discord channel says from then on. You will own them.</p>
-      }
       <button type="submit" data-testid="db-save" [disabled]="busy() || !changes().length">
         {{ busy() ? 'Saving…' : !changes().length ? 'Nothing to save' : changes().length === 1 ? 'Save 1 change' : 'Save ' + changes().length + ' changes' }}
       </button>

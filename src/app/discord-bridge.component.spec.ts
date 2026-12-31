@@ -111,32 +111,6 @@ describe('DiscordBridgeComponent', () => {
     expect((q('db-room-10') as HTMLSelectElement).value).toBe('!g:x.org');
   });
 
-  it('makes a room named like the channel, then links it', async () => {
-    await render();
-    expect(q('db-roomless')!.textContent).toContain('1 channel has no room');
-    q('db-pick-new')!.click(); await settle();
-    expect(q('db-new-open')).not.toBeNull();
-    await save();
-    const made = http.expectOne('/bff/user/matrix/_matrix/client/v3/createRoom');
-    expect(made.request.body).toEqual({ name: 'staff', preset: 'public_chat', visibility: 'public' });
-    made.flush({ room_id: '!new:x.org' }); await settle();
-    http.expectOne({ method: 'PUT', url: '/bff/mod/discord-bridge/links/12' }).flush({}, { status: 502, statusText: 'Bad Gateway' });
-    await settle();
-    expect(about('12')).toContain('could not be reached');
-    await save(); // links the room that exists now, and makes no second one
-    expect(await answer('PUT', '12', [link('12', '!new:x.org')])).toEqual({ matrixRoomId: '!new:x.org' });
-    expect(about('12')).toBe('Linked');
-  });
-
-  it('says so when this person may not make rooms', async () => {
-    await render();
-    await pick('12', 'new'); await save();
-    http.expectOne('/bff/user/matrix/_matrix/client/v3/createRoom').flush({}, { status: 403, statusText: 'Forbidden' });
-    await settle();
-    expect(about('12')).toContain('you need chat');
-    expect((q('db-room-12') as HTMLSelectElement).value).toBe('new');
-  });
-
   it('leaves a bridge the operator set alone, and can stop one whose channel is gone', async () => {
     await render([link('10', '!g:x.org', { pinned: true }), link('77', '!z:x.org')]);
     expect((q('db-room-10') as HTMLSelectElement).disabled).toBeTrue();
