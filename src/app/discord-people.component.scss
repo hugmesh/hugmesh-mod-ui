@@ -10,3 +10,4 @@ fieldset, form { margin: .5rem 0; padding: .5rem .75rem; border: 1px solid var(-
 .problem { border-left: 3px solid currentColor; padding-left: .5rem; }
 .help { font-size: .85rem; }
 @media (max-width: 40rem) { .line { grid-template-columns: 1fr; justify-items: start; } }
+.who .help { margin-left: .5rem; }
