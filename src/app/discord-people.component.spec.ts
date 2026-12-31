@@ -24,16 +24,26 @@ describe('DiscordPeopleComponent', () => {
   };
   const press = async (row: string) => { q(row)!.querySelector<HTMLButtonElement>('.line button')!.click(); await settle(); };
 
-  async function render(admin = false, view: object = VIEW) {
+  async function render(admin = false, view: object = VIEW, accounts: object[] | null = null) {
     TestBed.configureTestingModule({ imports: [DiscordPeopleComponent], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     Object.defineProperty(TestBed.inject(SessionService), 'isAdmin', { value: () => admin });
     http = TestBed.inject(HttpTestingController);
     f = TestBed.createComponent(DiscordPeopleComponent);
     f.detectChanges();
+    http.expectOne('/bff/user/discord/accounts').flush(accounts ?? {}, accounts ? {} : { status: 404, statusText: 'x' });
     http.expectOne(B).flush({ servers: [{ id: '1', name: 'Cafe' }] }); await settle();
     http.expectOne(`${B}/1/manage`).flush(view); await settle();
   }
   afterEach(() => http.verify());
+
+  it('shows and finds the account here of somebody who linked their Discord account', async () => {
+    await render(false, VIEW, [{ discordId: '21', username: 'here-too' }]);
+    expect(q('dp-account-21')!.textContent).toContain('here-too');
+    expect(q('dp-account-20')).toBeNull();
+    f.componentInstance.search.set('here-to'); await settle();
+    expect(q('dp-person-21')).not.toBeNull();
+    expect(q('dp-person-20')).toBeNull();
+  });
 
   it('gives a role at once and says so', async () => {
     await render();
