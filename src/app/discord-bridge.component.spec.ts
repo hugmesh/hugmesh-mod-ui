@@ -13,7 +13,6 @@ describe('DiscordBridgeComponent', () => {
   async function render(links: unknown[] = [], servers: object = SERVERS) {
     await TestBed.configureTestingModule({
       imports: [DiscordBridgeComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     const f = TestBed.createComponent(DiscordBridgeComponent);
@@ -26,7 +25,11 @@ describe('DiscordBridgeComponent', () => {
     return f;
   }
 
-  afterEach(() => { http.verify(); TestBed.resetTestingModule(); });
+  // Jasmine shuffles the order, so a test that never renders can be the first one to run.
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
+  afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.resetTestingModule(); });
 
   it('says what still keeps a bridge from working', async () => {
     const f = await render([
