@@ -8,59 +8,26 @@ import { InjectionToken, OutputEmitterRef, Type } from '@angular/core';
  * bootstrap (loading the module constructs login-ui's own SessionService, which
  * opens a BroadcastChannel and window listeners).
  *
- * DECISION 35, as revised on 2026-12-18 (hugmesh-generator#347 and #1823): the host shell
- * publishes the addresses it resolved, and {@link loginRemoteEntry} takes the `login` row
- * from there, only when it is on this page's own site. The constant below is the fallback,
- * for a shell that published nothing. A failure to load degrades to the `?returnTo=` link.
- * The same module, with the same shape, ships in hugmesh-wiki-ui
- * (`src/app/mfa-step-up.ts`) so the consumers behave identically.
+ * DECISION 35 (hugmesh-generator#347, operator 2026-09-17): the remoteEntry URL
+ * is HARDCODED, here, as one constant, and a failure to load degrades to the
+ * `?returnTo=` link. It is deliberately not configurable and not discovered: no
+ * `window.__HUG_*`, no manifest fetch, no BFF endpoint. It is a second copy of
+ * the `login` row of hugmesh-host-shell's `federation.manifest.prod.json`; that
+ * repo pins its own copy with a spec (host-shell#82), and `mfa-step-up.spec.ts`
+ * pins this one. The same module, with the same shape, ships in
+ * hugmesh-wiki-ui (`src/app/mfa-step-up.ts`) so the consumers behave identically.
  *
- * Under `ng serve` the dev manifest serves `login` at
- * `http://localhost:4203/remoteEntry.json`, which is refused here, so the link is what the
- * developer sees.
+ * Two consequences worth knowing, neither a bug:
+ * <ul>
+ *   <li>Under `ng serve` the dev manifest serves `login` at
+ *       `http://localhost:4203/remoteEntry.json`, so this path does not resolve
+ *       and the link is what the developer sees.</li>
+ *   <li>A `federation_modules` row in federation-api outranks the shell's file at
+ *       runtime, so an operator can move `login` without touching a repo. The
+ *       dialog then disappears and the link takes over, with no error.</li>
+ * </ul>
  */
 export const LOGIN_REMOTE_ENTRY = '/login/remoteEntry.json';
-
-const ENTRY_PATH = /^(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+\/remoteEntry\.json$/;
-
-/**
- * Whether `value` may be loaded as a remote's entry on a page at `host`: a path on this
- * site, or an https address on this page's own host or a name below it. The file it names
- * is code that runs in a signed-in page, so anything else is refused.
- */
-export function isOwnRemoteEntry(value: unknown, host: string): value is string {
-  if (typeof value !== 'string') return false;
-  if (ENTRY_PATH.test(value)) return true;
-  if (!value.startsWith('https://')) return false;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  return url.href === value && !url.username && !url.password && !url.search && !url.hash
-    && ENTRY_PATH.test(url.pathname)
-    && (url.hostname === host || url.hostname.endsWith(`.${host}`));
-}
-
-/** The `login` row the host shell resolved and published for its remotes, if there is one. */
-function publishedLoginEntry(): unknown {
-  return (globalThis as { __HUG_FEDERATION_MANIFEST__?: Record<string, unknown> }).__HUG_FEDERATION_MANIFEST__?.['login'];
-}
-
-/**
- * The address to load the sign-in remote from: the one the shell published, when it is on
- * this page's own site, else {@link LOGIN_REMOTE_ENTRY}. Read at every load, because the
- * shell publishes after this file is evaluated. The operator sets it with
- * HUG_LOGIN_REMOTE_ENTRY on the shell (decision 35 as revised on 2026-12-18,
- * hugmesh-generator#1823).
- */
-export function loginRemoteEntry(
-  published: unknown = publishedLoginEntry(),
-  host: string = globalThis.location.hostname,
-): string {
-  return isOwnRemoteEntry(published, host) ? published : LOGIN_REMOTE_ENTRY;
-}
 
 /** The remoteEntry / remoteName / exposedModule triple the canonical recipe
  *  (hugmesh-forum-ui#3) names. Consumed here by {@link createFederatedLoader},
@@ -68,17 +35,11 @@ export function loginRemoteEntry(
  *  below for the measurement behind that. The shell parks every remote
  *  (`EAGER_REMOTES = []`), so `login` is never registered until something fetches
  *  this entry on demand. */
-export const LOGIN_STEP_UP_OPTIONS: LoginStepUpOptions = {
+export const LOGIN_STEP_UP_OPTIONS = {
   remoteEntry: LOGIN_REMOTE_ENTRY,
   remoteName: 'login',
   exposedModule: './mfa-step-up',
-};
-
-export interface LoginStepUpOptions {
-  readonly remoteEntry: string;
-  readonly remoteName: string;
-  readonly exposedModule: string;
-}
+} as const;
 
 /** The platform's step-up challenge page, mounted by the host at `/login`. An
  *  ABSOLUTE host path on purpose (it is the login remote's surface, not a path
@@ -112,9 +73,9 @@ export type LoginStepUpLoader = () => Promise<LoginStepUpModule>;
 
 /** The seam over the federation runtime; an ESM named export cannot be spied on. */
 export function createLoginStepUpLoader(
-  load: (options: LoginStepUpOptions) => Promise<LoginStepUpModule>,
+  load: (options: typeof LOGIN_STEP_UP_OPTIONS) => Promise<LoginStepUpModule>,
 ): LoginStepUpLoader {
-  return () => load({ ...LOGIN_STEP_UP_OPTIONS, remoteEntry: loginRemoteEntry() });
+  return () => load(LOGIN_STEP_UP_OPTIONS);
 }
 
 /**
@@ -143,7 +104,7 @@ export function createLoginStepUpLoader(
  * So the dialog is loaded through what the shell has ALREADY committed: the
  * es-module-shims loader it installs (shim mode) and its import map, in which
  * every singleton this remote and login-ui share (Angular, RxJS) is mapped to
- * the shell's copy. This function fetches {@link loginRemoteEntry}, checks the
+ * the shell's copy. This function fetches {@link LOGIN_REMOTE_ENTRY}, checks the
  * manifest really is the `login` remote and exposes the module, adds ONE
  * `/login/`-scoped import map for the specifiers the shell's map lacks (in
  * practice login-ui's own `@nf-internal/chunk-*` rows), and imports the exposed
@@ -203,7 +164,7 @@ export function createFederatedLoader(deps: FederatedLoaderDeps = {}): LoginStep
   const origin = deps.origin ?? (() => globalThis.location.origin);
   let pending: Promise<LoginStepUpModule> | undefined;
 
-  async function load(options: LoginStepUpOptions): Promise<LoginStepUpModule> {
+  async function load(options: typeof LOGIN_STEP_UP_OPTIONS): Promise<LoginStepUpModule> {
     const importShim = shim();
     if (typeof importShim !== 'function') {
       throw new Error('no es-module-shims loader on this page (not under the host shell)');
