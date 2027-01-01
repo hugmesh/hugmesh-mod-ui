@@ -76,18 +76,6 @@ export function bridgeFailure(err: unknown): string {
 
 /** The choice in the room list for a room that is not in it. */
 const OTHER = 'other';
-/** The choice for a room that is made at "Save", named like the channel. */
-const NEW = 'new';
-/** The person's own chat session: whoever makes a room here is its owner, not the bot. */
-const CREATE_ROOM = '/bff/user/matrix/_matrix/client/v3/createRoom';
-
-/** Plain words for a room that could not be made. */
-export function roomFailure(err: unknown): string {
-  const status = (err as HttpErrorResponse)?.status;
-  return status === 401 || status === 403
-    ? 'The room was not made: you need chat on this mesh to make rooms.'
-    : 'The chat server did not make the room. Try again in a moment.';
-}
 
 /**
  * Bridge Discord channels to Matrix rooms (ROLE_MOD / ROLE_ADMIN, route-guarded): one row per channel with the room
@@ -113,22 +101,18 @@ export class DiscordBridgeComponent implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly note = signal('');
-  /** What a person chose and has not saved: channel id -> room id, '' for none, OTHER for a typed room, NEW for one to make. */
+  /** What a person chose and has not saved: channel id -> room id, '' for none, OTHER for a typed room. */
   readonly chosen = signal<Record<string, string>>({});
   readonly typed = signal<Record<string, string>>({});
   readonly refused = signal<Record<string, string>>({});
   readonly problem = roomProblem;
   readonly OTHER = OTHER;
-  readonly NEW = NEW;
 
   readonly channels = computed(() => this.servers().flatMap((s) => s.channels));
   readonly byChannel = computed(() => new Map(this.links().map((l) => [l.discord_channel_id, l])));
   readonly matches = computed(() => matchesByName(this.channels(), this.rooms(), this.links()));
   /** Matches that are not picked yet. */
   readonly open = computed(() => Object.keys(this.matches()).filter((c) => !this.value(c)));
-  /** Channels with no room, none picked, and none with their name. */
-  readonly roomless = computed(() => this.channels().filter((c) => !this.value(c.id) && !this.matches()[c.id]).map((c) => c.id));
-  readonly making = computed(() => this.channels().some((c) => this.value(c.id) === NEW));
   readonly changes = computed(() => this.channels().filter((c) => this.changed(c.id)));
   /** Bridges whose channel the bot no longer sees: they have no row, and can still be stopped. */
   readonly orphans = computed(() => {
@@ -185,13 +169,9 @@ export class DiscordBridgeComponent implements OnInit {
     for (const c of this.open()) this.choose(c, this.matches()[c]);
   }
 
-  pickNew(): void {
-    for (const c of this.roomless()) this.choose(c, NEW);
-  }
-
   /** Another row has this room, so it cannot be picked here. */
   takenElsewhere(roomId: string, channelId: string): boolean {
-    return roomId !== NEW && this.channels().some((c) => c.id !== channelId && this.value(c.id) === roomId)
+    return this.channels().some((c) => c.id !== channelId && this.value(c.id) === roomId)
       || this.orphans().some((l) => l.matrix_room_id === roomId);
   }
 
@@ -227,12 +207,6 @@ export class DiscordBridgeComponent implements OnInit {
       }
       for (const t of todo) {
         if (!t.room || failed[t.channel.id]) continue;
-        if (t.room === NEW) {
-          const made = await this.makeRoom(t.channel).catch((e) => { failed[t.channel.id] = roomFailure(e); return ''; });
-          if (!made) continue;
-          t.room = made;
-          this.choose(t.channel.id, made); // if linking fails now, saving again does not make a second room
-        }
         await attempt(t.channel.id, () => firstValueFrom(
           this.http.put<{ links: Link[] }>(`${BASE}/links/${t.channel.id}`, { matrixRoomId: t.room })));
       }
@@ -247,13 +221,6 @@ export class DiscordBridgeComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  private async makeRoom(c: Channel): Promise<string> {
-    const { room_id } = await firstValueFrom(this.http.post<{ room_id: string }>(CREATE_ROOM,
-      { name: c.name, preset: 'public_chat', visibility: 'public' }));
-    this.rooms.update((all) => [...all, { id: room_id, name: c.name, joined: false }]);
-    return room_id;
   }
 
   async remove(l: Link): Promise<void> {
