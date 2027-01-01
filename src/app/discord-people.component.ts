@@ -54,13 +54,10 @@ export class DiscordPeopleComponent implements OnInit {
   readonly note = signal<{ id: string; text: string; bad: boolean } | null>(null);
   readonly draft = signal<Draft>({ name: '', topic: '', slowmode: 0 });
 
-  /** Discord id to the account here, for people who linked their Discord account. Empty when that cannot be read. */
-  readonly accounts = signal<Record<string, string>>({});
-
   readonly grant = computed(() => safeInvite(this.view()?.grant_url));
   readonly found = computed(() => {
     const words = this.search().trim().toLowerCase();
-    return (this.view()?.people ?? []).filter((p) => !words || `${p.name} ${p.username} ${this.accounts()[p.id] ?? ''}`.toLowerCase().includes(words));
+    return (this.view()?.people ?? []).filter((p) => !words || `${p.name} ${p.username}`.toLowerCase().includes(words));
   });
   readonly people = computed(() => this.found().slice(0, SHOWN));
   /** What this moderator may give: the server lets the bot, and power over others is for administrators. */
@@ -70,7 +67,6 @@ export class DiscordPeopleComponent implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    void this.loadAccounts();
     try {
       const { servers } = await firstValueFrom(this.http.get<{ servers: { id: string; name: string }[] }>(BASE));
       this.servers.set(servers ?? []);
@@ -79,15 +75,6 @@ export class DiscordPeopleComponent implements OnInit {
       this.error.set(bridgeFailure(e));
     } finally {
       this.loaded.set(true);
-    }
-  }
-
-  private async loadAccounts(): Promise<void> {
-    try {
-      const all = await firstValueFrom(this.http.get<{ discordId: string; username: string }[]>('/bff/user/discord/accounts'));
-      this.accounts.set(Object.fromEntries((all ?? []).map((a) => [a.discordId, a.username])));
-    } catch {
-      this.accounts.set({});
     }
   }
 
