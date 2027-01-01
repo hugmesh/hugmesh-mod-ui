@@ -102,28 +102,7 @@
       text-align: left;
       padding: 0.5rem;
       border-bottom: 1px solid var(--hug-border);
-      // Words stay whole; only the long ids (Target) may break.
-      overflow-wrap: normal;
     }
-
-    th,
-    time {
-      white-space: nowrap;
-    }
-
-    td.mc-long {
-      min-width: 12rem;
-      overflow-wrap: anywhere;
-    }
-
-    .mc-row-actions {
-      min-width: 14rem;
-    }
-  }
-
-  // On a narrow screen a table scrolls sideways instead of breaking words.
-  .mc-table-wrap {
-    overflow-x: auto;
   }
 }
 

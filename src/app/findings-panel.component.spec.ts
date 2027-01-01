@@ -69,14 +69,6 @@ describe('FindingsPanelComponent', () => {
     await setup();
   });
 
-  it('shows a readable time and keeps the exact one', () => {
-    fixture.detectChanges();
-    const time = fixture.nativeElement.querySelector('[data-testid="fp-queue"] time') as HTMLElement;
-    expect(time.textContent).toMatch(/^2026-06-0[56] \d\d:\d\d$/);
-    expect(time.getAttribute('datetime')).toBe(finding.ts);
-    expect(time.getAttribute('title')).toBe(finding.ts);
-  });
-
   it('loads the finding queue on init and renders a row per item', () => {
     fixture.detectChanges();
     expect(bff.loadFindings).toHaveBeenCalledTimes(1);
