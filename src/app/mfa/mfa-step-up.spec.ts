@@ -11,11 +11,10 @@ import {
   RemoteEntryManifest,
   createFederatedLoader,
   createLoginStepUpLoader,
-  loginRemoteEntry,
   mfaChallengeHref,
 } from './mfa-step-up';
 
-describe('the login-ui step-up remote (decision 35: degraded on failure)', () => {
+describe('the login-ui step-up remote (decision 35: hardcoded, degraded on failure)', () => {
   it('pins the remoteEntry to the shell manifest row for `login`', () => {
     // hugmesh-host-shell src/assets/federation.manifest.prod.json: "login": "/login/remoteEntry.json".
     // A move there makes the dialog vanish silently (the link takes over), so this fails loudly instead.
@@ -183,56 +182,5 @@ describe('createFederatedLoader (login-ui over the shell\'s import map)', () => 
     await loader()();
     expect(fetched[0].url).toBe(LOGIN_STEP_UP_OPTIONS.remoteEntry);
     expect(imported[0]).toContain('/login/');
-  });
-});
-
-describe('where the sign-in remote is loaded from (hugmesh-generator#1823)', () => {
-  const HOST = 'mesh.example';
-
-  it('uses the usual address when the shell published none', () => {
-    expect(loginRemoteEntry(undefined, HOST)).toBe('/login/remoteEntry.json');
-  });
-
-  for (const ok of ['/signin/remoteEntry.json', 'https://mesh.example/a/remoteEntry.json', 'https://login.mesh.example/a/remoteEntry.json']) {
-    it(`uses ${ok} when the shell published it`, () => {
-      expect(loginRemoteEntry(ok, HOST)).toBe(ok);
-    });
-  }
-
-  for (const bad of [
-    'https://evil.example/login/remoteEntry.json',
-    'https://mesh.example.evil.example/login/remoteEntry.json',
-    'https://evilmesh.example/login/remoteEntry.json',
-    'https://user@mesh.example/login/remoteEntry.json',
-    'http://mesh.example/login/remoteEntry.json',
-    '//evil.example/login/remoteEntry.json',
-    '/\\evil.example/login/remoteEntry.json',
-    '/login/../evil/remoteEntry.json',
-    '/login/remoteEntry.json?x=1',
-    '/login/other.js',
-    'javascript:alert(1)',
-    'data:application/json,{}',
-    '',
-    7,
-    null,
-  ]) {
-    it(`falls back to the usual address for ${JSON.stringify(bad)}`, () => {
-      expect(loginRemoteEntry(bad, HOST)).toBe('/login/remoteEntry.json');
-    });
-  }
-
-  it('reads the published address at the time of the load', async () => {
-    const g = globalThis as { __HUG_FEDERATION_MANIFEST__?: unknown };
-    g.__HUG_FEDERATION_MANIFEST__ = { login: '/signin/remoteEntry.json' };
-    try {
-      const urls: string[] = [];
-      await createLoginStepUpLoader(async (o) => {
-        urls.push(o.remoteEntry);
-        return {} as LoginStepUpModule;
-      })();
-      expect(urls).toEqual(['/signin/remoteEntry.json']);
-    } finally {
-      delete g.__HUG_FEDERATION_MANIFEST__;
-    }
   });
 });
